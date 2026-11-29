@@ -8,3 +8,8 @@ db.sqlite3
 *.sqlite3
 
 CLAUDE/CLAUDE.md
+
+# Archivos que generan las herramientas de test (coverage, hypothesis)
+.coverage
+htmlcov/
+.hypothesis/

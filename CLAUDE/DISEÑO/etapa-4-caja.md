@@ -230,7 +230,7 @@ Cada `__init__.py` vuelve a exportar todo, así el resto del código sigue escri
 | Paso | Qué | Para probar |
 |---|---|---|
 | 4.0 ✅ | Renombrar `catalogo` → `negocio` y dividir archivos (§9). Hecho en la rama `etapa-4-caja` | Pasan los 361 tests |
-| 4.1 | Cajas, `MovimientoCaja`, historial, saldo inicial de ejemplo | Pantalla Caja mínima: saldos y movimientos |
+| 4.1 ✅ | Cajas, `MovimientoCaja`, historial, saldo inicial de ejemplo (ver §11.1) | Pantallas Caja, Movimiento e Historial (mínimas) |
 | 4.2 | Conectar el dinero existente: pagos → Señas, entregar → pase, devoluciones, venta rápida, corregir y anular | Hacer una orden completa y verla en la caja |
 | 4.3 | Retiros, gastos, compra de mercadería, pases, "Conté y hay $X" | Los botones de la caja |
 | 4.4 | Stock: movimientos, "No lleva stock", bloqueo, "Corregir el stock" | Columna "Hay" y el bloqueo al vender |
@@ -241,6 +241,22 @@ Cada `__init__.py` vuelve a exportar todo, así el resto del código sigue escri
 **Forma de trabajo en esta etapa ✅:** el código base lo escribo yo (Claude) y lo presento prolijo, explicado paso por paso, para que el desarrollador lo revise y corrija. Los commits los hace el desarrollador.
 
 ---
+
+### 11.1 Cómo quedó el paso 4.1 (21/11/2026)
+
+| Qué | Dónde | Detalle |
+|---|---|---|
+| Cuatro cajas | `negocio/models/caja.py` | `efectivo`, `digital`, `senas_efectivo`, `senas_digital`. Cada movimiento va en **una** caja: así el saldo es una suma simple |
+| Movimiento | `MovimientoCaja` | Monto **con signo** (+ entra, − sale). Cada tipo tiene su signo y sus cajas (ej.: el retiro sale solo de Efectivo o Digital, nunca de Señas). No se borra: se anula |
+| Saldo | `servicios.saldo_de(caja)` y `servicios.saldos()` | Suma de lo no anulado, hecha en Python con `Decimal` (SQLite guarda los decimales como coma flotante) |
+| Nunca en negativo | `servicios.registrar_movimiento` | El único lugar que crea movimientos; controla que la caja no quede en negativo. Corregir y anular hacen el mismo control |
+| Saldo inicial | `servicios.cargar_saldo_inicial` | Una vez por caja (Efectivo y Digital); si se anula, se puede cargar de nuevo |
+| Corregir / anular | `servicios.corregir_movimiento` y `anular_movimiento` | Solo lo cargado a mano (saldo inicial, retiro, gasto, compra de mercadería). Lo que viene de un pago o una venta se corrige desde ahí (paso 4.2) |
+| Historial | `negocio/models/historial.py` (`Cambio`) | Una frase por alta, corrección o anulación, con el antes y el después. No se modifica ni se borra |
+| Admin | `negocio/admin.py` | Caja e historial **solo para mirar**: si se pudieran editar ahí, se saltearía el historial |
+| Pantallas | `web/views_caja.py`, `web/templates/web/caja/`, `historial.html` | Caja (saldos, saldo inicial, movimientos), Movimiento (corregir y anular), Historial (por día de Argentina) |
+| Confirmar | `web/static/web/js/app.js` | La confirmación repite lo escrito: *"¿Guardar $ 150.000 como saldo inicial de Efectivo?"* |
+| Tests | `negocio/tests/test_caja.py`, `test_caja_al_azar.py`, `web/tests/test_caja_pantallas.py` | 80 tests nuevos. Cobertura con ramas: 100 % en servicios y modelos de la caja. La prueba al azar se verificó metiéndole un error a propósito: lo detectó |
 
 ## 12. Datos de ejemplo (para desarrollo)
 

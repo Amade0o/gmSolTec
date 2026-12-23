@@ -3,7 +3,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
+from .anulacion import Anulable
 from django.utils import timezone
 
 from .catalogo import Producto
@@ -26,7 +27,7 @@ class MetodoPago(models.Model):
     def __str__(self):
         return f"{self.nombre} | {self.cuenta} | {self.recargo_porcentaje}%"
 
-class Pago(models.Model):
+class Pago(Anulable):
     orden_trabajo = models.ForeignKey(OrdenTrabajo, on_delete=models.PROTECT,related_name="pagos", null = True, blank = True) #null y blank son para que no sea obligatorio, ya que un pago puede ser de una venta directa
     metodo_pago = models.ForeignKey(MetodoPago, on_delete=models.PROTECT, related_name="pagos")
     venta = models.ForeignKey("Venta", on_delete=models.PROTECT, null=True, blank=True, related_name="pagos")
@@ -82,10 +83,19 @@ class Pago(models.Model):
                     if self.monto > orden.total - otros_pagos:
                         raise ValidationError("El pago supera lo que falta pagar de la orden.")
 
-    def save(self, *args, **kwargs):
+    @transaction.atomic
+    def save(self, *args, al_entregar=False, **kwargs):
+        from ..servicios.cobros import ingresar_pago
+        nuevo = self._state.adding
         if self.recargo_porcentaje is None:      # vacío → copia el del método
             self.recargo_porcentaje = self.metodo_pago.recargo_porcentaje
         super().save(*args, **kwargs)
+        if nuevo:
+            ingresar_pago(self, al_entregar)
+
+    def delete(self, *args, **kwargs):
+        from ..servicios.pagos import quitar_pago
+        quitar_pago(self)
 
     def __str__(self):
         if self.orden_trabajo_id:
@@ -97,7 +107,7 @@ class Pago(models.Model):
         return f"Pago #{self.id} | {dueno} | Monto: ${self.monto} | Total cobrado: ${self.total_cobrado}"
 
 
-class Devolucion(models.Model):
+class Devolucion(Anulable):
     orden_trabajo = models.ForeignKey(OrdenTrabajo, on_delete=models.PROTECT, related_name="devoluciones")
     # Opcional: devolver una reparación completa (el monto se completa solo)
     linea_reparacion = models.ForeignKey("LineaReparacion", on_delete=models.PROTECT, null=True, blank=True, related_name="devoluciones")
@@ -151,19 +161,26 @@ class Devolucion(models.Model):
             if self.monto > pagado - otras:
                 raise ValidationError("La devolución supera lo que pagó el cliente.")
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        from ..servicios.cobros import egresar_devolucion
+        previa = Devolucion.todos.filter(pk=self.pk).first() if self.pk else None
+        if previa and previa.devuelta and previa.metodo_pago_id != self.metodo_pago_id:
+            raise ValidationError("La devolución ya se hizo. Revisá el método registrado.")
         if self.monto is None and self.linea_reparacion_id:
             self.monto = self.linea_reparacion.precio_vendido
         if self.metodo_pago_id and not self.fecha_devolucion:
             self.fecha_devolucion = timezone.now()      # elegir el método = ya se devolvió
         super().save(*args, **kwargs)
+        if self.devuelta and not (previa and previa.devuelta):
+            egresar_devolucion(self)
 
     def __str__(self):
         estado = "devuelta" if self.devuelta else "falta devolver"
         return f"Devolución #{self.id} | Orden #{self.orden_trabajo_id} | ${self.monto} | {estado}"
 
 
-class Venta(models.Model):
+class Venta(Anulable):
     fecha = models.DateTimeField(auto_now_add=True)
     total = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     cliente = models.ForeignKey(Cliente, on_delete= models.PROTECT, null = True, blank = True, related_name = "ventas_cliente")

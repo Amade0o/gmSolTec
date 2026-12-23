@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from .anulacion import Anulable
 from .catalogo import ModeloEquipo, Reparacion, TipoEquipo
 
 # Los tipos de equipo (Celular, Notebook, PC…) ya no son una lista fija: están en la tabla
@@ -31,7 +32,7 @@ BLOQUEO_CHOICES = [
 ]
 
 
-class OrdenTrabajo(models.Model):
+class OrdenTrabajo(Anulable):
     cliente = models.ForeignKey("Cliente", on_delete=models.PROTECT, related_name="ordenes")
     fecha_recepcion = models.DateTimeField(auto_now_add=True)
 
@@ -55,7 +56,7 @@ class OrdenTrabajo(models.Model):
             if self.total > 0:
                 return 'lista'
             # Si no queda dinero retenido (nunca hubo seña o ya se devolvió), terminó sin venta
-            if self.monto_retenido == 0:
+            if self.monto_pagado == 0:
                 return 'finalizada'
             return 'no_arreglable'
 
@@ -111,7 +112,17 @@ class OrdenTrabajo(models.Model):
     def monto_retenido(self):
         if self.cerrada:
             return Decimal("0.00")
-        return self.monto_pagado
+        return sum((m.monto for m in self.movimientos.all()
+                    if not m.anulado and m.caja.startswith("senas_")), Decimal("0.00"))
+
+    @property
+    def por_liberar(self):
+        """Solo se libera lo cubierto por productos. El excedente a devolver se reserva."""
+        productos = sum(l.subtotal for l in self.lineas_producto.all())
+        cubierto = min(self.monto_pagado - self.monto_a_devolver, self.total)
+        liberable = max(0, cubierto - (self.total - productos))
+        ya_liberado = self.monto_pagado - self.monto_retenido
+        return liberable - ya_liberado
 
     @property
     def cerrada(self):

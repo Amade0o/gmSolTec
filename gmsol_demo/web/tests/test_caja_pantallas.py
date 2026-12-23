@@ -143,6 +143,15 @@ class PantallaMovimientoTests(BaseCaja):
         self.inicial = servicios.cargar_saldo_inicial("efectivo", D("1000"))
         self.url = reverse("web:movimiento_caja", args=[self.inicial.pk])
 
+    def test_editar_dos_veces_conserva_el_importe_final_y_ambos_cambios(self):
+        pagina = self.client.get(self.url)
+        self.assertContains(pagina, "Editar monto o nota")
+        self.assertContains(pagina, "<details>")
+        for monto in ("160", "150"):
+            self.client.post(self.url, {"accion": "corregir", "monto": monto, "nota": ""})
+        self.assertEqual(servicios.saldo_de("efectivo"), D("150"))
+        self.assertEqual(self.inicial.cambios.filter(accion="correccion").count(), 2)
+
     def test_corregir_cambia_el_monto_y_lo_deja_en_el_historial(self):
         respuesta = self.client.post(self.url, {"accion": "corregir", "monto": "1200", "nota": ""})
 
@@ -171,7 +180,7 @@ class PantallaMovimientoTests(BaseCaja):
 
         html = self.client.get(self.url).content.decode()
 
-        self.assertNotIn("Guardar la corrección", html)
+        self.assertNotIn("Guardar cambios", html)
         self.assertNotIn("Anular este movimiento", html)
 
     def test_lo_que_no_se_cargo_a_mano_no_se_toca_desde_aca(self):
@@ -182,7 +191,7 @@ class PantallaMovimientoTests(BaseCaja):
         self.client.post(url, {"accion": "corregir", "monto": "999"})
 
         self.assertIn("se corrige desde ahí", html)
-        self.assertNotIn("Guardar la corrección", html)
+        self.assertNotIn("Guardar cambios", html)
         cobro.refresh_from_db()
         self.assertEqual(cobro.monto, D("300"))
 

@@ -9,6 +9,10 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..models import Devolucion, OrdenTrabajo, Pago, Venta
+from ..formato import pesos
+from .caja import anular_origen, _exigir_que_no_quede_negativa
+from .cobros import volver_a_reservar
+from .historial import anotar
 from .comun import ReglaDeNegocioError, exigir_orden_abierta
 
 
@@ -47,12 +51,14 @@ def vender_directo(lineas, pagos, cliente=None):
         pago.save()
     return venta
 
-def agregar_pago(orden, metodo, monto, recargo_porcentaje=None):
+@transaction.atomic
+def agregar_pago(orden, metodo, monto, recargo_porcentaje=None, *, al_entregar=False):
     """Pago de una orden abierta. Si no se indica el recargo, se copia del método."""
+    orden = OrdenTrabajo.objects.get(pk=orden.pk)
     exigir_orden_abierta(orden)
     pago = Pago(orden_trabajo=orden, metodo_pago=metodo, monto=monto, recargo_porcentaje=recargo_porcentaje)
     pago.full_clean()               # no puede superar lo que falta pagar
-    pago.save()
+    pago.save(al_entregar=al_entregar)
     return pago
 
 def registrar_devolucion(orden, monto=None, linea_reparacion=None, nota=""):
@@ -95,8 +101,14 @@ def devolver_reparacion(linea, metodo=None, nota=""):
     return devolucion
 
 
+@transaction.atomic
 def marcar_devuelta(devolucion, metodo):
     """Paso 2: el dinero YA se devolvió, con este método."""
+    if not metodo:
+        raise ReglaDeNegocioError("Elegí con qué método devolviste el dinero.")
+    devolucion.refresh_from_db()
+    if devolucion.anulado:
+        raise ReglaDeNegocioError("Esta devolución está anulada.")
     if devolucion.devuelta:
         raise ReglaDeNegocioError("Esa devolución ya está hecha.")
     devolucion.metodo_pago = metodo
@@ -105,8 +117,49 @@ def marcar_devuelta(devolucion, metodo):
     devolucion.save()
     return devolucion
 
+def _preparar_edicion(pago):
+    orden = pago.orden_trabajo
+    exigir_orden_abierta(orden)
+    if orden.monto_devuelto:
+        raise ReglaDeNegocioError("Ya hubo una devolución. Revisá los pagos y las devoluciones de la orden.")
+    libre = orden.monto_pagado - orden.monto_retenido
+    if libre:
+        volver_a_reservar(orden, libre)
+
+
+@transaction.atomic
+def editar_pago(pago, metodo, monto, recargo_porcentaje=None):
+    pago = Pago.objects.get(pk=pago.pk)
+    if not pago.orden_trabajo_id:
+        raise ReglaDeNegocioError("El pago pertenece a una venta.")
+    _preparar_edicion(pago)
+    mov = pago.movimiento
+    anterior = f"{pesos(pago.monto)} · {pago.metodo_pago.nombre} · {pago.recargo_porcentaje}%"
+    if pago.orden_trabajo.monto_pagado - pago.monto + monto < pago.orden_trabajo.monto_a_devolver:
+        raise ReglaDeNegocioError("Revisá la devolución pendiente antes de reducir el pago.")
+    pago.monto = monto
+    pago.metodo_pago = metodo
+    pago.recargo_porcentaje = metodo.recargo_porcentaje if recargo_porcentaje is None else recargo_porcentaje
+    pago.full_clean()
+    nuevo = f"{pesos(monto)} · {metodo.nombre} · {pago.recargo_porcentaje}%"
+    if anterior == nuevo and mov.caja == "senas_" + metodo.cuenta:
+        raise ReglaDeNegocioError("El pago ya tiene esos datos.")
+    pago.save()
+    _exigir_que_no_quede_negativa(mov.caja, -mov.monto, "la caja")
+    mov.caja = "senas_" + metodo.cuenta
+    mov.monto = monto
+    mov.descripcion = f"Orden #{pago.orden_trabajo_id} · Pago #{pago.pk} · {metodo.nombre}"
+    mov.full_clean()
+    mov.save()
+    anotar("dinero", "correccion", f"Editaste el pago #{pago.pk} de la orden #{pago.orden_trabajo_id}.",
+           antes=anterior, despues=nuevo, movimiento_caja=mov)
+    return pago
+
+
+@transaction.atomic
 def quitar_pago(pago):
     """Un pago cargado por error (si el cliente se lleva la plata, eso es una devolución)."""
+    pago = Pago.objects.get(pk=pago.pk)
     orden = pago.orden_trabajo
     if orden is None:
         raise ReglaDeNegocioError("Ese pago es de una venta: para sacarlo, anulá la venta.")
@@ -114,24 +167,33 @@ def quitar_pago(pago):
     pagado_sin_este = sum(p.monto for p in orden.pagos.exclude(pk=pago.pk))
     if sum(d.monto for d in orden.devoluciones.all()) > pagado_sin_este:
         raise ReglaDeNegocioError("Hay devoluciones que salen de ese pago: anulá primero la devolución.")
-    pago.delete()
+    _preparar_edicion(pago)
+    anular_origen(pago.movimiento, "Pago cargado por error")
+    Pago.objects.filter(pk=pago.pk).update(anulado=True)
 
+@transaction.atomic
 def anular_devolucion(devolucion):
     """Una devolución registrada por error, que todavía no se hizo. Si era de una reparación,
     la reparación vuelve a cobrarse."""
+    devolucion.refresh_from_db()
     exigir_orden_abierta(devolucion.orden_trabajo)
     if devolucion.devuelta:
         raise ReglaDeNegocioError("Esa devolución ya se hizo (el dinero ya salió): no se puede anular.")
-    devolucion.delete()
+    if not Devolucion.objects.filter(pk=devolucion.pk).update(anulado=True):
+        raise ReglaDeNegocioError("La devolución ya fue anulada.")
+    anotar("dinero", "anulacion", f"Anulaste la devolución pendiente #{devolucion.pk} de la orden #{devolucion.orden_trabajo_id}.")
 
 @transaction.atomic
 def anular_venta_directa(venta):
-    """Una venta rápida cargada por error: se borra con sus productos y sus pagos."""
+    """Una venta rápida cargada por error: se conserva para auditoría."""
     if venta.orden_trabajo_id:
         raise ReglaDeNegocioError("La venta de una orden no se anula: es el cierre de la orden.")
-    venta.pagos.all().delete()
-    venta.lineas_producto.all().delete()
-    venta.delete()
+    if not Venta.objects.filter(pk=venta.pk).update(anulado=True):
+        raise ReglaDeNegocioError("La venta ya fue anulada.")
+    for mov in venta.movimientos.filter(anulado=False):
+        anular_origen(mov, "Venta cargada por error")
+    Pago.objects.filter(venta=venta).update(anulado=True)
+    anotar("dinero", "anulacion", f"Anulaste la venta #{venta.pk} de {pesos(venta.total)}.")
 
 @transaction.atomic
 def devolver_saldo_a_favor(orden, metodo):

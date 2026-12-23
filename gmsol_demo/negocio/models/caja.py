@@ -69,6 +69,14 @@ CAJAS_DEL_TIPO = {
 
 class MovimientoCaja(models.Model):
     """Una entrada (+) o salida (−) de plata en una caja."""
+    orden = models.ForeignKey("OrdenTrabajo", null=True, blank=True, on_delete=models.PROTECT,
+                              related_name="movimientos")
+    pago = models.OneToOneField("Pago", null=True, blank=True, on_delete=models.PROTECT,
+                                related_name="movimiento")
+    devolucion = models.OneToOneField("Devolucion", null=True, blank=True, on_delete=models.PROTECT,
+                                      related_name="movimiento")
+    venta = models.ForeignKey("Venta", null=True, blank=True, on_delete=models.PROTECT,
+                              related_name="movimientos")
     fecha = models.DateTimeField(default=timezone.now)
     caja = models.CharField(max_length=20, choices=CAJA_CHOICES)
     tipo = models.CharField(max_length=20, choices=TIPO_MOVIMIENTO_CHOICES)

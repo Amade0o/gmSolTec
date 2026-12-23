@@ -64,11 +64,13 @@ def _exigir_que_no_quede_negativa(caja, variacion, que_pasaria):
             f"(faltarían {pesos(hay + variacion)}). Revisá si esa plata salió de otra caja.")
 
 
-def registrar_movimiento(caja, tipo, monto, descripcion, nota=""):
+@transaction.atomic
+def registrar_movimiento(caja, tipo, monto, descripcion, nota="", *, orden=None, pago=None, devolucion=None, venta=None):
     """Crea un movimiento (el único lugar que lo hace). El monto va con signo: + entra, − sale."""
     _exigir_caja(caja)
     movimiento = MovimientoCaja(caja=caja, tipo=tipo, monto=monto, descripcion=descripcion,
-                                nota=(nota or "").strip(), fecha=timezone.now())
+                                nota=(nota or "").strip(), fecha=timezone.now(), orden=orden,
+                                pago=pago, devolucion=devolucion, venta=venta)
     movimiento.full_clean()     # monto distinto de 0, signo y caja que corresponden al tipo
     _exigir_que_no_quede_negativa(caja, movimiento.monto, f"si salen {pesos(-movimiento.monto)}, la caja")
     movimiento.save()
@@ -139,6 +141,11 @@ def anular_movimiento(movimiento, motivo=""):
     """Un movimiento cargado por error: deja de sumar, queda tachado y nunca se borra."""
     movimiento = MovimientoCaja.objects.get(pk=movimiento.pk)
     _exigir_manual(movimiento, "anula")
+    return anular_origen(movimiento, motivo)
+
+
+def anular_origen(movimiento, motivo):
+    """El servicio de origen valida la operación completa dentro de su transacción."""
     if movimiento.anulado:
         raise ReglaDeNegocioError("Este movimiento ya está anulado.")
     _exigir_que_no_quede_negativa(movimiento.caja, -movimiento.monto, "si lo anulás, la caja")

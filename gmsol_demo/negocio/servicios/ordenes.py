@@ -9,10 +9,13 @@ from django.db.models import ProtectedError
 from ..models import EQUIPO_ORDEN_ESTADO_CHOICES, Devolucion, OrdenTrabajo, Venta
 from .comun import ReglaDeNegocioError, exigir_orden_abierta
 from .pagos import agregar_pago
+from .cobros import entregar_senas
+from .historial import anotar
 
 
 @transaction.atomic
 def cerrar_orden(orden):
+    orden.refresh_from_db()
     if orden.cerrada:
         raise ReglaDeNegocioError("La orden ya está cerrada.")
     if orden.estado == "no_arreglable":
@@ -27,8 +30,10 @@ def cerrar_orden(orden):
     # El saldo tiene que ser exactamente 0: ni deuda ni pago de más
     if orden.monto_adeudado != 0:
         raise ReglaDeNegocioError("El saldo de la orden debe ser 0 (hay deuda o se pagó de más).")
-    return Venta.objects.create(
+    venta = Venta.objects.create(
         orden_trabajo=orden, cliente=orden.cliente, total=orden.total)
+    entregar_senas(orden, venta)
+    return venta
 
 @transaction.atomic
 def crear_orden(cliente, equipo, lineas_reparacion, lineas_producto=(), pagos=()):
@@ -109,10 +114,12 @@ def cambiar_estado_equipo(equipo, estado):
 def entregar_orden(orden, metodo=None, recargo_porcentaje=None):
     """Retiro del equipo: si debe algo, cobra el saldo con 'metodo' y cierra la orden con su Venta.
     Si algo falla (por ejemplo, la orden no está lista), no se guarda ni el pago."""
+    orden.refresh_from_db()
+    exigir_orden_abierta(orden)
     if orden.monto_adeudado > 0:
         if metodo is None:
             raise ReglaDeNegocioError("Elegí con qué método paga el saldo.")
-        agregar_pago(orden, metodo, orden.monto_adeudado, recargo_porcentaje)
+        agregar_pago(orden, metodo, orden.monto_adeudado, recargo_porcentaje, al_entregar=True)
     return cerrar_orden(orden)
 
 def quitar_equipo(equipo):
@@ -124,10 +131,13 @@ def quitar_equipo(equipo):
         raise ReglaDeNegocioError("Ese equipo tiene una reparación devuelta: no se puede quitar.")
     equipo.delete()             # sus reparaciones se borran con él
 
+@transaction.atomic
 def eliminar_orden(orden):
     """Una orden cargada por error. Si tiene pagos o devoluciones, primero se quitan: así no se
     pierde dinero registrado."""
     exigir_orden_abierta(orden)
     if orden.pagos.exists() or orden.devoluciones.exists():
         raise ReglaDeNegocioError("La orden tiene pagos o devoluciones: quitalos primero (así no se pierde plata registrada).")
-    orden.delete()              # equipos, reparaciones y productos se borran con ella
+    orden.anulado = True
+    orden.save(update_fields=["anulado"])
+    anotar("ordenes", "anulacion", f"Anulaste la orden #{orden.pk}.")

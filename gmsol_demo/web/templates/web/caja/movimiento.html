@@ -23,25 +23,27 @@
 
 {% if se_puede_tocar %}
 <section class="panel">
-<h2>Corregir</h2>
-<p class="ayuda">Si te equivocaste en el monto o en la nota. El valor anterior no se pierde: queda en el historial.</p>
+<h2>Editar monto o nota</h2>
+<p class="ayuda">Si anotaste otro importe, escribí el monto total correcto. Podés volver a editarlo y ver cada cambio abajo.</p>
 <form method="post" class="fila-campos" novalidate>{% csrf_token %}
 <input type="hidden" name="accion" value="corregir">
 {% include "web/parciales/errores_form.html" with form=form_corregir %}
 {% include "web/parciales/campo.html" with campo=form_corregir.monto %}
 {% include "web/parciales/campo.html" with campo=form_corregir.nota %}
-<button class="btn pri" type="submit" data-confirmar="¿Cambiar «{{ movimiento.descripcion }}» de {{ movimiento.monto|pesos }} a {monto}? El valor anterior queda en el historial." data-confirmar-si="Sí, guardar la corrección">Guardar la corrección</button>
+<button class="btn pri" type="submit" data-confirmar="¿Guardar los cambios en {{ movimiento.get_caja_display }}? El importe registrado es {{ movimiento.monto|pesos }}. Al guardar quedará en {monto}." data-confirmar-si="Sí, guardar cambios">Guardar cambios</button>
 </form>
 </section>
 
 <section class="panel">
-<h2>Anular</h2>
-<p class="ayuda">Si este movimiento no tendría que existir (por ejemplo, lo cargaste dos veces). Deja de sumar en la caja, queda tachado y en el historial. No se borra.</p>
+<details{% if form_anular.is_bound %} open{% endif %}>
+<summary>Anular un movimiento cargado de más</summary>
+<p class="ayuda">Usá esta opción si lo cargaste dos veces o si el movimiento nunca ocurrió. El motivo queda escrito en el historial.</p>
 <form method="post" class="fila-campos" novalidate>{% csrf_token %}
 <input type="hidden" name="accion" value="anular">
 {% include "web/parciales/campo.html" with campo=form_anular.motivo %}
-<button class="btn peligro" type="submit" data-confirmar="¿Anular «{{ movimiento.descripcion }}» ({{ movimiento.monto|pesos }}, {{ movimiento.get_caja_display }})? Deja de sumar en la caja." data-confirmar-si="Sí, anular">Anular este movimiento</button>
+<button class="btn peligro" type="submit" data-confirmar="¿Anular «{{ movimiento.descripcion }}» ({{ movimiento.monto|pesos }}, {{ movimiento.get_caja_display }})? {% if movimiento.es_entrada %}El saldo bajará{% else %}El saldo subirá{% endif %} {{ movimiento.monto|pesos }}. El movimiento quedará anulado." data-confirmar-si="Sí, anular">Anular este movimiento</button>
 </form>
+</details>
 </section>
 {% endif %}
 

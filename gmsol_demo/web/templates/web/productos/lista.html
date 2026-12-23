@@ -8,7 +8,9 @@
 <a class="btn" href="{% url 'web:producto_nuevo' %}">Nuevo producto</a>
 </div>
 
-<search><form class="filtros" method="get">
+<search><form class="filtros" method="get" action="{% url 'web:productos' %}"
+hx-get="{% url 'web:productos' %}" hx-trigger="submit, input changed delay:100ms from:find input[name=q], change from:find select"
+hx-target="#resultados-productos" hx-swap="outerHTML" hx-sync="this:replace" hx-replace-url="true">
 <nav class="segmento filtro" aria-label="Filtrar por estado">
 {% for clave, nombre in estados %}<a href="{% querystring estado=clave pagina=None %}"{% if clave == estado %} aria-current="page"{% endif %}>{{ nombre }}</a>{% endfor %}
 </nav>
@@ -17,30 +19,9 @@
 <option value="">Todas las categorías</option>
 {% for c in categorias %}<option value="{{ c.id }}"{% if c.id == categoria %} selected{% endif %}>{{ c.nombre }}{% if not c.activa %} (desactivada){% endif %}</option>{% endfor %}
 </select>
-<input type="search" class="entrada" name="q" value="{{ q }}" placeholder="Nombre o marca" aria-label="Buscar por nombre o marca" spellcheck="false">
+<input type="search" class="entrada" name="q" value="{{ q }}" placeholder="Nombre, marca o categoría" aria-label="Buscar por nombre, marca o categoría" spellcheck="false">
 <button class="btn" type="submit">Buscar productos</button>
 </form></search>
 
-<section class="panel">
-{% if pagina.object_list %}
-<div class="tabla-tarjetas"><table>
-<caption class="oculto">Productos</caption>
-<thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Marca</th><th scope="col" class="der">Compra</th><th scope="col" class="der">Venta</th><th scope="col" class="der">Margen</th></tr></thead>
-<tbody>
-{% for p in pagina %}
-<tr class="{% if not p.activo %}tachado{% endif %}">
-<td class="cli" data-label="Producto"><a class="fila-link" href="{% url 'web:producto_detalle' p.id %}">{{ p.nombre }}</a>{% if not p.activo %} <span class="sec">(desactivado)</span>{% endif %}</td>
-<td data-label="Categoría">{{ p.categoria }}</td>
-<td class="sec" data-label="Marca">{{ p.marca|default:"—" }}</td>
-<td class="der sec" data-label="Compra">{{ p.precio_compra|pesos }}</td>
-<td class="der" data-label="Venta"><b>{{ p.precio_venta|pesos }}</b></td>
-<td class="der{% if p.margen is not None and p.margen < 0 %} perdida{% endif %}" data-label="Margen">{% if p.margen is None %}—{% else %}{{ p.margen|floatformat:"-1" }} %{% endif %}</td>
-</tr>
-{% endfor %}
-</tbody></table></div>
-{% include "web/parciales/paginas.html" %}
-{% else %}
-<p class="vacio">No hay productos{% if q %} que coincidan con “{{ q }}”{% endif %}.</p>
-{% endif %}
-</section>
+{% include "web/productos/resultados.html" %}
 {% endblock %}

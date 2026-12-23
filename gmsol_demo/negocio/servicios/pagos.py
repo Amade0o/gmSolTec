@@ -13,6 +13,7 @@ from ..formato import pesos
 from .caja import anular_origen, _exigir_que_no_quede_negativa
 from .cobros import reservas, volver_a_reservar
 from .historial import anotar
+from .stock import reintegrar_venta
 from .comun import ReglaDeNegocioError, exigir_orden_abierta
 
 
@@ -202,6 +203,7 @@ def anular_venta_directa(venta):
     for mov in venta.movimientos.filter(anulado=False):
         anular_origen(mov, "Venta cargada por error")
     Pago.objects.filter(venta=venta).update(anulado=True)
+    reintegrar_venta(venta)
     anotar("dinero", "anulacion", f"Anulaste la venta #{venta.pk} de {pesos(venta.total)}.")
 
 @transaction.atomic

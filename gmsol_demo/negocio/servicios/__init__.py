@@ -33,6 +33,7 @@ from .pagos import (
     devolver_saldo_a_favor, marcar_devuelta, monto_para_devolver, quitar_pago, registrar_devolucion,
     vender_directo,
 )
+from .stock import StockInsuficiente, disponible, guardar_conteo_stock, registrar_entrada_stock, desactivar_control_stock
 
 __all__ = [
     "ReglaDeNegocioError", "exigir_orden_abierta",
@@ -49,4 +50,6 @@ __all__ = [
     "comparar_conteo", "registrar_conteo", "registrar_pase",
     "saldo_de", "saldos", "tiene_saldo_inicial",
     "anotar", "editar_pago", "reservar_reparacion", "reservar_todo",
+    "StockInsuficiente", "disponible", "guardar_conteo_stock", "registrar_entrada_stock",
+    "desactivar_control_stock",
 ]

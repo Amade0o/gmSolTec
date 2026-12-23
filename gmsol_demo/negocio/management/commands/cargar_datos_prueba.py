@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from negocio import servicios
 from negocio.models import (
@@ -12,6 +13,7 @@ from negocio.models import (
 class Command(BaseCommand):
     help = "Carga datos de prueba. Se puede correr varias veces sin duplicar nada."
 
+    @transaction.atomic
     def handle(self, *args, **options):
         # Marcas y modelos de equipo
         marcas = {n: Marca.objects.get_or_create(nombre=n)[0]
@@ -37,10 +39,12 @@ class Command(BaseCommand):
             ("Funda transparente", "Fundas", 600, 2500),
         ]
         for nombre, categoria, compra, venta in productos:
-            Producto.objects.get_or_create(
+            producto, creado = Producto.objects.get_or_create(
                 nombre=nombre,
                 defaults={"categoria": categorias[categoria],
                           "precio_compra": compra, "precio_venta": venta})
+            if creado:
+                servicios.guardar_conteo_stock(producto, 10, "Datos de prueba")
 
         # Categorías de reparación y sus variantes
         reparaciones = {

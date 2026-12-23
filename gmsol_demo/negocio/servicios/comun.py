@@ -6,6 +6,8 @@ class ReglaDeNegocioError(Exception):
 
 
 def exigir_orden_abierta(orden):
-    """Una orden cerrada (con su venta) no se toca."""
+    """Solo las órdenes vigentes sin venta se pueden modificar."""
+    if orden.anulado:
+        raise ReglaDeNegocioError("La orden ya está anulada.")
     if orden.cerrada:
         raise ReglaDeNegocioError("La orden ya está cerrada: no se puede modificar.")

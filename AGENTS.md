@@ -6,6 +6,7 @@
 4. Antes de diseñar o modificar una pantalla, leé la [guía de diseño de GMSol](CLAUDE/BPMN%20Y%20MODELO/guia-de-diseno-gmsol.md) y la [skill frontend-design del proyecto](gmsol_demo/.agents/skills/frontend-design/SKILL.md). Usalas juntas. Priorizá los componentes, estilos y patrones de GMSol. Aplicá la skill para resolver decisiones que la guía todavía no cubre.
 5. Consultá el stack tecnologico dentro de [diseño](CLAUDE/DISEÑO/stack_tecnologico.md)
 6. Anda actualizando constantemente los pendientes a medida que los vayamos completando
+7. Con todo lo relacionado a caja y dinero y saldo se debe ser super minucioso porque no quiero que mi papá tenga problemas de saldos o contables, tiene que estár super seguro y el frontend debe estar blindado.
 
 ## Proveedores
 

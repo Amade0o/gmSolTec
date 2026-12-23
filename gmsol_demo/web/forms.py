@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django import forms
 from django.urls import reverse
+from django.db.models import Sum
 
 from negocio.models import (
     CategoriaProducto, CategoriaReparacion, Cliente, EquipoRecibido, Marca, LineaProductoOrden, LineaProductoVenta, LineaReparacion, MetodoPago,
@@ -31,6 +32,9 @@ class SelectConPrecio(forms.Select):
         producto = getattr(value, "instance", None)
         if producto is not None:
             opcion["attrs"]["data-precio"] = f"{producto.precio_venta}"
+            opcion["attrs"]["data-busqueda"] = " ".join(
+                [producto.nombre, producto.categoria.nombre, producto.marca.nombre if producto.marca else ""]
+            )
         return opcion
 
 
@@ -199,8 +203,11 @@ class LineaProductoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["producto"].queryset = Producto.objects.filter(activo=True).order_by("nombre")
-        self.fields["producto"].label_from_instance = lambda p: p.nombre
+        self.fields["producto"].queryset = Producto.objects.filter(activo=True).select_related("categoria", "marca").annotate(
+            hay=Sum("movimientos_stock__cantidad", default=0)).order_by("nombre")
+        self.fields["producto"].label_from_instance = lambda p: (
+            f"{p.nombre} · {p.hay} disponibles" if p.lleva_stock else p.nombre
+        )
         self.fields["producto"].empty_label = "Elegí el producto…"
         self.fields["cantidad_adquirida"].required = False
 
@@ -378,6 +385,18 @@ class ConDesactivablesForm(forms.ModelForm):
 
 
 # ---------- Productos ----------
+
+class StockForm(forms.Form):
+    cantidad = forms.IntegerField(label="Unidades disponibles", min_value=0, max_value=2147483647)
+    nota = forms.CharField(label="Nota (opcional)", max_length=200, required=False)
+
+    def __init__(self, *args, entrada=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if entrada:
+            self.fields["envio"] = forms.UUIDField(widget=forms.HiddenInput)
+            self.fields["cantidad"] = forms.IntegerField(label="Unidades que entraron", min_value=1,
+                                                         max_value=2147483647)
+
 
 class ProductoForm(ConDesactivablesForm):
     campos_desactivables = {

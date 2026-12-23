@@ -1,0 +1,18 @@
+{% load estaticos historial %}
+{% with tipo=c|tipo_de_cambio %}
+<li class="cambio-historial {{ c.accion }}">
+<svg class="cambio-icono" aria-hidden="true"><use href="{% estatico 'web/img/iconos.svg' %}#{{ tipo.0 }}"/></svg>
+<div class="cambio-contenido">
+<div class="cambio-encabezado">
+<strong>{{ tipo.1 }}</strong>
+{% if c.accion == "correccion" %}<span class="cambio-estado">Corregido</span>{% elif c.accion == "anulacion" %}<span class="cambio-estado">Anulado</span>{% endif %}
+<time class="sec" datetime="{{ c.fecha|date:'c' }}">{% if fecha_completa %}{{ c.fecha|date:"j M, H:i" }}{% else %}{{ c.fecha|date:"H:i" }}{% endif %}</time>
+</div>
+<p>{{ c.frase }}</p>
+{% if c.accion == "correccion" and c.antes and c.despues %}
+<div class="cambio-valores"><span><b>Antes</b> {{ c.antes }}</span><span><b>Ahora</b> {{ c.despues }}</span></div>
+{% endif %}
+{% if enlazar and c.movimiento_caja_id %}<a class="enlace" href="{% url 'web:movimiento_caja' c.movimiento_caja_id %}">Ver el movimiento</a>{% endif %}
+</div>
+</li>
+{% endwith %}

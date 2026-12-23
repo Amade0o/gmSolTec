@@ -32,6 +32,7 @@ def crear_producto(nombre="Cable USB-C", compra="1000.00", venta="1500.00", marc
         marca=marca,
         precio_compra=Decimal(compra),
         precio_venta=Decimal(venta),
+        lleva_stock=False,
     )
 
 

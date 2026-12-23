@@ -47,6 +47,7 @@ En la v2 el estado se muestra como **hexágono de color + texto del color**, sin
 **Reglas de color**
 - **Nunca texto naranja sobre fondo claro** (no se lee). El texto de acento es el cobre oscuro.
 - El naranja se usa para **una sola acción principal por pantalla**.
+- **Jerarquizá con color y usalo con moderación.** Reservá el naranja para la acción principal y los colores de estado para avisos que requieran atención. Los fondos, el texto y los iconos secundarios pueden ser neutros. Reforzá la jerarquía con tipografía, espaciado y etiquetas para que siga clara sin depender del color.
 - El blanco puro solo en campos de formulario.
 - Todos los pares de texto y fondo cumplen contraste mínimo 4,5 a 1.
 
@@ -105,7 +106,7 @@ En la v2 el estado se muestra como **hexágono de color + texto del color**, sin
 5. Las acciones frecuentes están siempre en la franja superior.
 6. **Registrar que hay que devolver** y **marcar que ya se devolvió** son dos acciones distintas, en dos lugares distintos.
 7. Los números negativos nunca se muestran solos: se traducen a palabras.
-8. Sin emojis ni íconos decorativos. Íconos de línea simple solo en el menú.
+8. Sin emojis ni íconos decorativos. Usá iconos de línea en el menú y en el historial cuando ayuden a distinguir una acción. Acompañalos con texto.
 9. **La identidad sale del logo** (hexágono, pistas de circuito, letra gruesa) y se usa con medida: marcas chicas, nunca como decoración de fondo.
 
 ---

@@ -1,7 +1,7 @@
 """Catálogo: lo que el negocio vende y repara, y las tablas que lo ordenan.
 
 Categorías y productos, marcas, tipos y modelos de equipo, categorías de reparación y reparaciones.
-El stock (cuántas unidades hay) NO está acá: es otra cosa y llega con la etapa 4.
+Las cantidades disponibles se calculan a partir de los movimientos de stock.
 """
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -65,6 +65,7 @@ class Producto(models.Model):
     precio_compra = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     precio_venta = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     activo = models.BooleanField(default=True)
+    lleva_stock = models.BooleanField(default=True, verbose_name="Controla stock")
 
     @property
     def margen(self):

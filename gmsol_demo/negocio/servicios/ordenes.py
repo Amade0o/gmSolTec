@@ -11,11 +11,14 @@ from .comun import ReglaDeNegocioError, exigir_orden_abierta
 from .pagos import agregar_pago
 from .cobros import entregar_senas
 from .historial import anotar
+from .stock import apartar_producto, reintegrar_producto
 
 
 @transaction.atomic
 def cerrar_orden(orden):
     orden.refresh_from_db()
+    if orden.anulado:
+        raise ReglaDeNegocioError("La orden ya está anulada.")
     if orden.cerrada:
         raise ReglaDeNegocioError("La orden ya está cerrada.")
     if orden.estado == "no_arreglable":
@@ -30,6 +33,10 @@ def cerrar_orden(orden):
     # El saldo tiene que ser exactamente 0: ni deuda ni pago de más
     if orden.monto_adeudado != 0:
         raise ReglaDeNegocioError("El saldo de la orden debe ser 0 (hay deuda o se pagó de más).")
+    for linea in orden.lineas_producto.select_related("producto"):
+        apartar_producto(linea)
+        linea.precio_costo_unitario = linea.producto.precio_compra
+        linea.save(update_fields=["precio_costo_unitario"])
     venta = Venta.objects.create(
         orden_trabajo=orden, cliente=orden.cliente, total=orden.total)
     entregar_senas(orden, venta)
@@ -87,7 +94,9 @@ def quitar_reparacion(linea):
         raise ReglaDeNegocioError("Esa reparación tiene una devolución registrada: no se puede quitar.")
 
 
+@transaction.atomic
 def agregar_producto(orden, linea):
+    orden = OrdenTrabajo.todos.get(pk=orden.pk)
     exigir_orden_abierta(orden)
     if orden.lineas_producto.filter(producto_id=linea.producto_id).exists():
         raise ReglaDeNegocioError("Ese producto ya está en la orden: cambiá la cantidad en vez de repetirlo.")
@@ -135,9 +144,12 @@ def quitar_equipo(equipo):
 def eliminar_orden(orden):
     """Una orden cargada por error. Si tiene pagos o devoluciones, primero se quitan: así no se
     pierde dinero registrado."""
+    orden = OrdenTrabajo.todos.get(pk=orden.pk)
     exigir_orden_abierta(orden)
     if orden.pagos.exists() or orden.devoluciones.exists():
         raise ReglaDeNegocioError("La orden tiene pagos o devoluciones: quitalos primero (así no se pierde plata registrada).")
+    for linea in orden.lineas_producto.select_related("producto"):
+        reintegrar_producto(linea)
     orden.anulado = True
     orden.save(update_fields=["anulado"])
     anotar("ordenes", "anulacion", f"Anulaste la orden #{orden.pk}.")

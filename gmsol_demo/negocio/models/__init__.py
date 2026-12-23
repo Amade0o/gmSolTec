@@ -28,6 +28,7 @@ from .ventas import (
     CUENTA_CHOICES, Devolucion, LineaProductoAbstracta, LineaProductoOrden, LineaProductoVenta,
     MetodoPago, Pago, Venta,
 )
+from .stock import MovimientoStock
 
 __all__ = [
     "CategoriaProducto", "CategoriaReparacion", "Marca", "ModeloEquipo", "Producto", "Reparacion",
@@ -38,6 +39,6 @@ __all__ = [
     "CUENTA_CHOICES", "Devolucion", "LineaProductoAbstracta", "LineaProductoOrden",
     "LineaProductoVenta", "MetodoPago", "Pago", "Venta",
     "CAJA_CHOICES", "CAJAS_PRINCIPALES", "CAJAS_SENAS", "SIGNO_DEL_TIPO", "TIPO_MOVIMIENTO_CHOICES",
-    "MovimientoCaja",
+    "MovimientoCaja", "MovimientoStock",
     "ACCION_CHOICES", "AREA_CHOICES", "Cambio",
 ]

@@ -65,6 +65,7 @@ def crear_producto(precio_venta="1500.00"):
         categoria=categoria,
         precio_compra=Decimal("1000.00"),
         precio_venta=Decimal(precio_venta),
+        lleva_stock=False,
     )
 
 
@@ -311,6 +312,7 @@ class LineaProductoOrdenTests(TestCase):
     def test_una_orden_puede_tener_varios_productos(self):
         otro = Producto.objects.create(
             nombre="Templado", categoria=self.producto.categoria,
+            lleva_stock=False,
             precio_compra=Decimal("500.00"), precio_venta=Decimal("900.00"),
         )
         self.crear_linea(2, "1500.00")

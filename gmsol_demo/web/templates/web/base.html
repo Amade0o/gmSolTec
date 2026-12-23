@@ -42,6 +42,12 @@
 </aside>
 <main class="main" id="contenido" tabindex="-1">
 {% if messages %}<section class="avisos" id="avisos" role="status" aria-label="Avisos">{% for m in messages %}<div class="aviso {{ m.tags }}">{{ m }}</div>{% endfor %}</section>{% endif %}
+{% if request.producto_sin_stock %}
+<section class="panel">
+<p role="alert">{{ request.error_stock }}</p>
+<a class="btn" href="{% url 'web:producto_stock' request.producto_sin_stock.pk %}" target="_blank" rel="noopener">Corregir stock de {{ request.producto_sin_stock.nombre }} <span class="oculto">(abre en otra pestaña)</span></a>
+</section>
+{% endif %}
 {% block contenido %}{% endblock %}
 </main>
 </div>

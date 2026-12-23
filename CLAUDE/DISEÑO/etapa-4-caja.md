@@ -1,7 +1,7 @@
 # GMSol — Etapa 4: caja, stock y fiados (v1)
 
 > **Uso:** documento de diseño para cargar como contexto. Complementa a [0_Plan.md](../MODULOS/0_Plan.md), al [diagrama de clases v6](../MODULOS/diagrama-clases-modulos-1-a-3-v6.md), a [notas_respecto_a_pagos.txt](../NOTAS_PERSONALES/notas_respecto_a_pagos.txt) y a [etapa-7-interfaz.md](etapa-7-interfaz.md).
-> **Estado** · Pasos 4.0 a 4.3 implementados. Sigue stock (4.4). Queda abierta la §3.3.
+> **Estado** · Pasos 4.0 a 4.4 implementados. Sigue fiados (4.5). Queda abierta la §3.3.
 > **Leyenda:** ✅ decidido por el desarrollador · 💡 propuesta (falta confirmar) · ❓ pregunta abierta
 
 ---
@@ -102,7 +102,7 @@ Sin datos nuevos: cuánto entró por cada **método** (transferencia, débito, c
 
 ### 4.1 Historial ✅
 
-**Tiene que ser lindo y fácil de leer para el dueño** (pedido del desarrollador): una línea de tiempo por día, con el ícono y el color de cada tipo (dinero, stock, órdenes), el monto destacado y el antes → después bien visible. No es una tabla técnica.
+**Tiene que ser fácil de leer para el dueño**. Se agrupa por día y cada cambio lleva hora, etiqueta e icono de la operación. Venta, pago, gasto, devoluciones y stock se distinguen por texto e icono. El color destaca las correcciones y anulaciones, con el antes y el después visibles.
 
 
 - Una pantalla **Historial** y, en cada orden, producto y caja, **"Ver los cambios de esto"**.
@@ -234,7 +234,7 @@ Cada `__init__.py` vuelve a exportar todo, así el resto del código sigue escri
 | 4.1 ✅ | Cajas, `MovimientoCaja`, historial, saldo inicial de ejemplo (ver §11.1) | Pantallas Caja, Movimiento e Historial (mínimas) |
 | 4.2 ✅ | Conectar el dinero existente: pagos → Señas, entregar → pase, devoluciones, venta rápida, corregir y anular | Hacer una orden completa y verla en la caja |
 | 4.3 ✅ | Aportes, salidas, pagos de mercadería, pases entre cajas y revisión por conteo | Registrar movimientos desde Caja |
-| 4.4 | Stock: movimientos, "No lleva stock", bloqueo, "Corregir el stock" | Columna "Hay" y el bloqueo al vender |
+| 4.4 ✅ | Stock: movimientos, "No lleva stock", bloqueo, "Corregir el stock" | Columna "Hay" y el bloqueo al vender |
 | 4.5 | Fiados (en venta rápida y en órdenes) | Vender fiado, entregar debiendo y cobrarlo después |
 | 4.6 | Controles automáticos y preguntas de vez en cuando | La pantalla "Revisar que todo esté bien" |
 | 4.7 | Pulir las pantallas (textos de ayuda, colores, celular) | Demo con el dueño |
@@ -279,6 +279,14 @@ Prueba corta con datos ficticios · Crear una orden de $1.000 con $400 de seña 
 - Los accesos de **Pasar entre cajas** y **Revisar saldo** están debajo de las tarjetas de saldo. Un pase vincula una salida y una entrada del mismo importe. Editar el monto o anular el pase actualiza las dos cajas juntas y deja historial.
 - **Revisar saldo** muestra lo esperado, lo contado y la diferencia antes de guardar. En Efectivo se cuentan los billetes disponibles. En Digital se compara el total de las cuentas, incluidas las señas digitales, y se ajusta solo el disponible. Si coincide, no se crea un movimiento. Si el saldo cambió entre comparar y guardar, hay que volver a comparar.
 - Para corregir un conteo nuevo, se vuelve a revisar el saldo. Un ajuste guardado por error se puede anular desde su detalle. Las preguntas periódicas siguen en el 4.6.
+- Queda pendiente revisar la interfaz de «Revisar saldo» con el dueño.
+
+### 11.4 Stock disponible (4.4)
+
+- Productos muestra los datos del catálogo y la columna **Hay**. Al abrir el stock de un producto se pueden registrar entradas, guardar un conteo o cambiar si lleva control. Activar el control requiere cargar cuántas unidades hay.
+- Los productos empiezan con control y cero unidades. Los datos de prueba crean stock ficticio para los productos nuevos que agrega el comando de ejemplo. El dueño carga el catálogo y las unidades reales de su negocio.
+- La venta rápida descuenta unidades al guardar. La orden las aparta al agregar la línea y las devuelve si se quita o se anula la orden. Entregar una orden con unidades apartadas conserva el saldo de stock. Las líneas anteriores sin apartado se verifican al entregar.
+- Una entrada de mercadería de stock conserva la Caja. Los costos se copian al vender o entregar. Las ventas históricas previas conservan su costo sin informar.
 
 ## 12. Datos de ejemplo (para desarrollo)
 

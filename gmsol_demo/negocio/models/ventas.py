@@ -198,6 +198,7 @@ class Venta(Anulable):
     
 class LineaProductoAbstracta(models.Model):
     cantidad_adquirida = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    precio_costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, null=True, editable=False)
     # blank=True: si se deja vacío, se copia el precio de venta del producto al guardar
     precio_vendido = models.DecimalField(max_digits=10, decimal_places = 2, blank=True, validators=[MinValueValidator(0)])
     producto = models.ForeignKey(Producto, on_delete = models.PROTECT, related_name="%(class)ss")
@@ -211,10 +212,30 @@ class LineaProductoAbstracta(models.Model):
             return 0
         return self.cantidad_adquirida * self.precio_vendido
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        from ..servicios.comun import exigir_orden_abierta
+        from ..servicios.stock import apartar_producto, descontar_venta
+
+        nueva = self._state.adding
+        if self.cantidad_adquirida is None or self.cantidad_adquirida <= 0:
+            raise ValidationError("La cantidad debe ser mayor a cero.")
+        if not nueva:
+            anterior = type(self).objects.get(pk=self.pk)
+            if (self.producto_id, self.cantidad_adquirida) != (anterior.producto_id, anterior.cantidad_adquirida):
+                raise ValidationError("Quitá la línea y volvé a agregar el producto con la cantidad correcta.")
         if self.precio_vendido is None:
             self.precio_vendido = self.producto.precio_venta
+        if nueva and isinstance(self, LineaProductoVenta):
+            self.precio_costo_unitario = Producto.objects.get(pk=self.producto_id).precio_compra
+        if nueva and isinstance(self, LineaProductoOrden):
+            exigir_orden_abierta(OrdenTrabajo.todos.get(pk=self.orden_trabajo_id))
         super().save(*args, **kwargs)
+        if nueva:
+            if isinstance(self, LineaProductoVenta):
+                descontar_venta(self)
+            else:
+                apartar_producto(self)
 
     def __str__(self):
         return f"{self.cantidad_adquirida}x {self.producto} — ${self.precio_vendido}"
@@ -224,3 +245,13 @@ class LineaProductoVenta(LineaProductoAbstracta):
 
 class LineaProductoOrden(LineaProductoAbstracta):
     orden_trabajo = models.ForeignKey(OrdenTrabajo, on_delete= models.CASCADE, related_name = "lineas_producto")
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        from ..servicios.comun import exigir_orden_abierta
+        from ..servicios.stock import reintegrar_producto
+
+        linea = type(self).objects.get(pk=self.pk)
+        exigir_orden_abierta(linea.orden_trabajo)
+        reintegrar_producto(linea)
+        return super().delete(*args, **kwargs)

@@ -27,7 +27,7 @@ class BaseConPagos(TestCase):
         self.reparacion = Reparacion.objects.create(nombre="Cambio de módulo", categoria=cat_rep)
         cat_prod = CategoriaProducto.objects.create(nombre="Cables")
         self.producto = Producto.objects.create(
-            nombre="Cable USB", categoria=cat_prod,
+            nombre="Cable USB", categoria=cat_prod, lleva_stock=False,
             precio_compra=D("100"), precio_venta=D("250"))
 
     def crear_orden(self, precio_reparacion=D("1000"), cantidad_producto=0):

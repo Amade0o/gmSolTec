@@ -2,7 +2,10 @@
 from decimal import Decimal
 
 from django.urls import reverse
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
+from negocio import servicios
 from negocio.models import CategoriaProducto, LineaProductoVenta, Pago, Producto
 from negocio.servicios import vender_directo
 from web.tests.test_pantallas import Base
@@ -39,6 +42,49 @@ class ProductosTests(Base):
         self.assertNotContains(r, "Cable USB-C<")
         r = self.client.get(reverse("web:productos") + "?q=usb-c")
         self.assertContains(r, "Cable USB-C")
+
+    def test_busqueda_en_vivo_por_partes_categoria_y_sin_tilde(self):
+        categoria = CategoriaProducto.objects.create(nombre="Protección")
+        producto = Producto.objects.create(nombre="Vidrio Templádo A14", categoria=categoria,
+                                          precio_compra=20, precio_venta=30)
+        url = reverse("web:productos")
+        respuesta = self.client.get(url, {"q": "A14 templa proteccion"}, HTTP_HX_REQUEST="true")
+        self.assertTemplateUsed(respuesta, "web/productos/resultados.html")
+        self.assertTemplateNotUsed(respuesta, "web/productos/lista.html")
+        self.assertContains(respuesta, producto.nombre)
+        self.assertNotContains(respuesta, self.cable.nombre)
+        self.assertIn("HX-Request", respuesta.headers["Vary"])
+        restaurada = self.client.get(url, {"q": "a14"}, HTTP_HX_REQUEST="true",
+                                     HTTP_HX_HISTORY_RESTORE_REQUEST="true")
+        self.assertTemplateUsed(restaurada, "web/productos/lista.html")
+
+    def test_la_ficha_ofrece_agregar_stock_si_lo_controla(self):
+        servicios.guardar_conteo_stock(self.cable, 0, activar=True)
+        respuesta = self.client.get(reverse("web:producto_detalle", args=[self.cable.pk]))
+        url = reverse("web:producto_stock", args=[self.cable.pk])
+        self.assertContains(respuesta, f'href="{url}?accion=entrada">Agregar stock</a>')
+
+    def test_la_busqueda_pagina_antes_de_sumar_stock(self):
+        categoria = self.cable.categoria
+        visibles = [
+            Producto(nombre=f"Adaptador {n:02}", categoria=categoria, precio_compra=1, precio_venta=2)
+            for n in range(51)
+        ]
+        Producto.objects.bulk_create(visibles)
+        servicios.guardar_conteo_stock(visibles[0], 3)
+        servicios.guardar_conteo_stock(visibles[-1], 7)
+        url = reverse("web:productos")
+        with CaptureQueriesContext(connection) as consultas:
+            respuesta = self.client.get(url, {"q": "adapt"}, HTTP_HX_REQUEST="true")
+        pagina = respuesta.context["pagina"]
+        self.assertEqual(pagina.paginator.count, 51)
+        self.assertEqual(len(pagina.object_list), 50)
+        self.assertEqual(pagina.object_list[0].hay, 3)
+        self.assertNotContains(respuesta, visibles[-1].nombre)
+        consultas_stock = [query["sql"] for query in consultas if "negocio_movimientostock" in query["sql"]]
+        self.assertEqual(len(consultas_stock), 1)
+        self.assertIn(f"{visibles[-2].pk})", consultas_stock[0])
+        self.assertNotIn(f", {visibles[-1].pk})", consultas_stock[0])
 
     def test_crear(self):
         r = self.client.post(reverse("web:producto_nuevo"), self.datos())

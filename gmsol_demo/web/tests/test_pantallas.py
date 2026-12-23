@@ -26,7 +26,7 @@ class Base(DatosBase):
             nombre="Revisión / diagnóstico", categoria=CategoriaReparacion.objects.create(nombre="Revisión"))
         self.cable = Producto.objects.create(
             nombre="Cable USB-C", categoria=CategoriaProducto.objects.create(nombre="Cables"),
-            precio_compra=D("1000"), precio_venta=D("2500"))
+            precio_compra=D("1000"), precio_venta=D("2500"), lleva_stock=False)
 
 
 class LoginTests(Base):

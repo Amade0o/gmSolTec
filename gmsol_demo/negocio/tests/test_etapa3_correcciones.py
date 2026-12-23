@@ -24,7 +24,7 @@ class Base(TestCase):
         self.reparacion = Reparacion.objects.create(nombre="Modulo", categoria=cat_rep)
         cat_prod = CategoriaProducto.objects.create(nombre="Cables")
         self.producto = Producto.objects.create(
-            nombre="Cable USB", categoria=cat_prod, precio_compra=D("100"), precio_venta=D("250"))
+            nombre="Cable USB", categoria=cat_prod, precio_compra=D("100"), precio_venta=D("250"), lleva_stock=False)
 
     def crear_orden(self, precio=D("1000"), cant_producto=0):
         orden = OrdenTrabajo.objects.create(cliente=self.cliente)

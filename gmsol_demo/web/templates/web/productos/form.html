@@ -6,6 +6,12 @@
 {% url 'web:productos' as u_productos %}{% if producto.pk %}{% include "web/parciales/migas.html" with a1=u_productos t1="Productos" actual=producto.nombre %}{% else %}{% include "web/parciales/migas.html" with a1=u_productos t1="Productos" actual="Nuevo" %}{% endif %}
 <div class="head">
 <h1>{% if producto.pk %}{{ producto.nombre }}{% if not producto.activo %} <span class="sub">Desactivado</span>{% endif %}{% else %}Nuevo producto{% endif %}</h1>
+{% if producto.pk %}
+<div class="acts">
+<a class="btn" href="{% url 'web:producto_stock' producto.pk %}">{% if producto.lleva_stock %}Ver stock · {{ hay }} disponibles{% else %}No lleva stock{% endif %}</a>
+{% if producto.lleva_stock %}<a class="btn" href="{% url 'web:producto_stock' producto.pk %}?accion=entrada">Agregar stock</a>{% endif %}
+</div>
+{% endif %}
 </div>
 
 <div class="cols">

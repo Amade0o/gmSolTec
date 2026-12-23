@@ -5,8 +5,8 @@ from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
 from django.http import HttpResponseRedirect
 from django.urls import reverse
-from .models import Cambio, MovimientoCaja, Devolucion, CategoriaProducto, LineaProductoOrden, LineaProductoVenta, Marca, MetodoPago, Pago, Producto, Cliente, Telefono, ModeloEquipo, CategoriaReparacion, Reparacion, OrdenTrabajo, EquipoRecibido, LineaReparacion, Venta, TipoEquipo
-from .servicios import cerrar_orden, ReglaDeNegocioError
+from .models import Cambio, MovimientoCaja, MovimientoStock, Devolucion, CategoriaProducto, LineaProductoOrden, LineaProductoVenta, Marca, MetodoPago, Pago, Producto, Cliente, Telefono, ModeloEquipo, CategoriaReparacion, Reparacion, OrdenTrabajo, EquipoRecibido, LineaReparacion, Venta, TipoEquipo
+from .servicios import cerrar_orden, disponible, ReglaDeNegocioError, StockInsuficiente
 
 #Nota: Un modelo es una clase de django que tambien se va a la base de datos automaticamente
 #Estas clases indican cómo se muestran y administran esos modelos.
@@ -48,6 +48,19 @@ class SinProductoRepetidoFormSet(BaseInlineFormSet):
         ]
         if len(productos) != len(set(productos)):
             raise ValidationError("No repitas el mismo producto: sumá la cantidad en una sola fila.")
+        for form in self.forms:
+            datos = getattr(form, "cleaned_data", {})
+            producto = datos.get("producto")
+            cantidad = datos.get("cantidad_adquirida")
+            if datos.get("DELETE") or producto is None or cantidad is None:
+                continue
+            if form.instance.pk:
+                if {"producto", "cantidad_adquirida"}.intersection(form.changed_data):
+                    raise ValidationError("Quitá la línea y volvé a agregar el producto con la cantidad correcta.")
+            elif producto.lleva_stock:
+                hay = disponible(producto)
+                if cantidad > hay:
+                    raise ValidationError(str(StockInsuficiente(producto, hay, cantidad)))
 
 
 # ---------- Tablas inline (se cargan dentro de otra pantalla) ----------
@@ -167,6 +180,7 @@ class ProductoAdmin(admin.ModelAdmin):
     list_filter = ("categoria", "activo")
     # Define los campos que se pueden buscar desde el cuadro de búsqueda.
     search_fields = ("nombre",)
+    readonly_fields = ("lleva_stock",)
     # Define las acciones disponibles para los objetos seleccionados.
     actions = None  # Deshabilita la acción de borrado masivo
 
@@ -380,6 +394,13 @@ class MovimientoCajaAdmin(SoloLecturaAdmin):
     list_display = ("fecha", "caja", "tipo", "descripcion", "monto", "anulado")
     list_filter = ("caja", "tipo", "anulado")
     search_fields = ("descripcion", "nota")
+
+
+@admin.register(MovimientoStock)
+class MovimientoStockAdmin(SoloLecturaAdmin):
+    list_display = ("fecha", "producto", "tipo", "cantidad")
+    list_filter = ("tipo",)
+    search_fields = ("producto__nombre", "nota")
 
 
 @admin.register(Cambio)

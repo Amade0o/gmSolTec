@@ -58,6 +58,8 @@ Para empezar con deudas reales anteriores al sistema, relevar con el dueño qué
 
 ## 5. Validar antes de programar Proveedores
 
+**Pendiente de análisis** · Evaluar si la ficha del proveedor debería ofrecer un menú de adquisición para cargar varios productos y cantidades en una misma operación. Revisar si hace falta dar de alta productos nuevos desde ahí, cómo se confirma una recepción parcial y cómo se reutilizan el movimiento de stock y el pago existente. La carga individual actual sigue disponible.
+
 1. Cuando tu papá transfiere a un proveedor con cuenta corriente, ¿paga una compra puntual o manda un importe que cubre varias? Pedirle un ejemplo de Moji. Esa respuesta decide si alcanza con vincular el pago a una compra.
 2. ¿Cuándo suelen coincidir pedido, recepción, comprobante y pago? Si paga por adelantado o recibe por partes, relevar esos casos antes de elegir cuándo cargar la deuda y cuándo sumar stock.
 3. ¿Qué mira para controlar la deuda de hoy? Confirmar la referencia que usa para identificar cada compra, si necesita vencimientos y con qué registro va a verificar el saldo inicial.

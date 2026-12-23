@@ -7,6 +7,7 @@ redirige (así F5 no lo guarda dos veces).
 Secciones: Inicio · Órdenes (lista, nueva, detalle, entregar) · Venta rápida ·
 Devoluciones · Ventas · Clientes · Productos.
 """
+import re
 from datetime import timedelta
 from uuid import uuid4
 
@@ -22,20 +23,21 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.views.decorators.vary import vary_on_headers
 
 from negocio import servicios
 from negocio.models import (
     EQUIPO_ORDEN_ESTADO_CHOICES, Cliente, Devolucion, EquipoRecibido, LineaProductoOrden,
     CategoriaProducto, LineaReparacion, OrdenTrabajo, Pago, Producto, Reparacion,
-    Telefono, Venta,
+    MovimientoStock, Telefono, Venta,
 )
-from negocio.servicios import ReglaDeNegocioError
+from negocio.servicios import ReglaDeNegocioError, StockInsuficiente
 
 from .templatetags.formato import pesos
 from .forms import (
     ClienteForm, ClienteNuevoForm, ClienteOrdenForm, DevolucionForm, ElegirCliente, EntregaForm, EquipoForm, LineaProductoForm,
     LineaReparacionForm, MetodoForm, PagoForm, PagosVentaFormSet, ProductosFormSet,
-    ProductoForm, ProductosVentaFormSet, ReparacionesFormSet, TelefonoForm, clientes,
+    ProductoForm, ProductosVentaFormSet, ReparacionesFormSet, StockForm, TelefonoForm, clientes,
 )
 
 # Lo que hace falta para calcular estado, total y saldo sin una consulta por orden
@@ -51,6 +53,10 @@ def _mensajes_de(error):
 
 
 def _avisar_error(request, error):
+    if isinstance(error, StockInsuficiente):
+        request.producto_sin_stock = error.producto
+        request.error_stock = str(error)
+        return
     for texto in _mensajes_de(error):
         messages.error(request, texto)
 
@@ -904,9 +910,15 @@ def cliente_detalle(request, numero):
 # ---------- Productos ----------
 
 ESTADOS_PRODUCTO = [("activos", "Activos"), ("inactivos", "Desactivados"), ("todos", "Todos")]
+LETRAS_BUSQUEDA = {
+    letra: f"[{grupo}]"
+    for grupo in ("aá", "eé", "ií", "oó", "uúü", "nñ")
+    for letra in grupo
+}
 
 
 @login_required
+@vary_on_headers("HX-Request", "HX-History-Restore-Request")
 def productos(request):
     estado = request.GET.get("estado", "activos")
     categoria = request.GET.get("categoria", "")
@@ -919,11 +931,23 @@ def productos(request):
         consulta = consulta.filter(activo=False)
     if categoria.isdigit():
         consulta = consulta.filter(categoria_id=int(categoria))
-    if q:
-        consulta = consulta.filter(Q(nombre__icontains=q) | Q(marca__nombre__icontains=q))
+    for palabra in re.findall(r"[^\W_]+", q.lower()[:120]):
+        patron = "".join(LETRAS_BUSQUEDA.get(letra, re.escape(letra)) for letra in palabra)
+        consulta = consulta.filter(Q(nombre__iregex=patron) | Q(marca__nombre__iregex=patron) |
+                                   Q(categoria__nombre__iregex=patron))
 
     pagina = Paginator(consulta, 50).get_page(request.GET.get("pagina"))
-    return render(request, "web/productos/lista.html", {
+    productos_pagina = list(pagina.object_list)
+    saldos = dict(MovimientoStock.objects.filter(
+        producto_id__in=[p.pk for p in productos_pagina if p.lleva_stock],
+    ).order_by().values("producto_id").annotate(hay=Sum("cantidad")).values_list("producto_id", "hay"))
+    for producto in productos_pagina:
+        producto.hay = saldos.get(producto.pk, 0)
+    pagina.object_list = productos_pagina
+    es_fragmento = (request.headers.get("HX-Request") == "true"
+                    and request.headers.get("HX-History-Restore-Request") != "true")
+    plantilla = "web/productos/resultados.html" if es_fragmento else "web/productos/lista.html"
+    return render(request, plantilla, {
         "pagina": pagina, "estados": ESTADOS_PRODUCTO, "estado": estado, "q": q,
         "categoria": int(categoria) if categoria.isdigit() else None,
         "categorias": CategoriaProducto.objects.order_by("-activa", "nombre"),
@@ -947,7 +971,7 @@ def _pantalla_producto(request, producto):
                 producto.delete()
             except ProtectedError:
                 messages.error(request, f"{producto.nombre} ya se vendió o está en una orden: no se puede eliminar sin "
-                                        "perder ese historial. Desactivalo: deja de aparecer al vender.")
+                                        "perder su historial de ventas, órdenes o stock. Desactivalo para ocultarlo al vender.")
                 return redirect("web:producto_detalle", numero=producto.pk)
             messages.success(request, f"Se eliminó {producto.nombre}.")
             return redirect("web:productos")
@@ -967,6 +991,7 @@ def _pantalla_producto(request, producto):
     return render(request, "web/productos/form.html", {
         "producto": producto, "form": form,
         "movimientos": _ultimos_movimientos(producto) if producto.pk else [],
+        "hay": servicios.disponible(producto) if producto.pk and producto.lleva_stock else None,
         "margen": _margen(form, producto),
     })
 
@@ -979,6 +1004,36 @@ def producto_nuevo(request):
 @login_required
 def producto_detalle(request, numero):
     return _pantalla_producto(request, get_object_or_404(Producto, pk=numero))
+
+
+@login_required
+def producto_stock(request, numero):
+    producto = get_object_or_404(Producto, pk=numero)
+    accion = request.POST.get("accion") if request.method == "POST" else request.GET.get("accion")
+    if accion not in ("entrada", "conteo", "activar", "desactivar"):
+        accion = "conteo" if producto.lleva_stock else "activar"
+    form = StockForm(request.POST if request.method == "POST" else None, entrada=accion == "entrada",
+                     initial={"envio": uuid4()})
+    if request.method == "POST":
+        try:
+            if accion == "desactivar":
+                servicios.desactivar_control_stock(producto)
+                messages.success(request, "El producto quedó sin control de stock.")
+                return redirect("web:producto_stock", numero=numero)
+            if form.is_valid():
+                if accion == "entrada":
+                    servicios.registrar_entrada_stock(producto, **form.cleaned_data)
+                else:
+                    servicios.guardar_conteo_stock(producto, **form.cleaned_data, activar=accion == "activar")
+                messages.success(request, "Stock actualizado.")
+                return redirect("web:producto_stock", numero=numero)
+        except (ValidationError, ReglaDeNegocioError) as error:
+            _avisar_error(request, error)
+    return render(request, "web/productos/stock.html", {
+        "producto": producto, "form": form, "accion": accion,
+        "hay": servicios.disponible(producto) if producto.lleva_stock else None,
+        "movimientos_stock": producto.movimientos_stock.all()[:50],
+    })
 
 
 def _margen(form, producto):

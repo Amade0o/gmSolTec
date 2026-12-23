@@ -291,7 +291,101 @@
     });
   }
 
+  function palabrasProducto(texto) {
+    return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[\p{L}\p{N}]+/gu) || [];
+  }
+
+  function prepararBuscadorProducto(lista) {
+    if (lista.dataset.buscadorProducto) return;
+    lista.dataset.buscadorProducto = "1";
+    var opciones = Array.from(lista.options);
+    var opcionesBuscables;
+    var filtrada = false;
+    var coincidencias = [];
+    var grupo = document.createElement("div");
+    grupo.className = "busqueda-producto";
+    var buscar = document.createElement("input");
+    buscar.type = "search";
+    buscar.placeholder = "Buscar producto";
+    buscar.autocomplete = "off";
+    buscar.setAttribute("aria-label", "Buscar producto");
+    buscar.setAttribute("aria-controls", lista.id);
+    var aviso = document.createElement("small");
+    aviso.className = "ayuda";
+    aviso.setAttribute("role", "status");
+    lista.before(grupo);
+    grupo.append(buscar, lista, aviso);
+
+    function restaurar() {
+      var elegido = lista.value;
+      buscar.value = "";
+      coincidencias = [];
+      aviso.textContent = "";
+      if (!filtrada) return;
+      filtrada = false;
+      lista.size = 1;
+      lista.replaceChildren(...opciones);
+      lista.value = elegido;
+    }
+
+    buscar.addEventListener("input", function (e) {
+      e.stopPropagation();
+      var palabras = palabrasProducto(buscar.value);
+      if (!palabras.length) {
+        restaurar();
+        return;
+      }
+      var elegido = lista.value;
+      if (!opcionesBuscables) {
+        opcionesBuscables = opciones.filter(function (opcion) { return opcion.value; }).map(function (opcion) {
+          return { opcion: opcion, texto: palabrasProducto(opcion.dataset.busqueda || opcion.textContent).join(" ") };
+        });
+      }
+      var coincidenciasNuevas = opcionesBuscables.filter(function (resultado) {
+        return palabras.every(function (palabra) { return resultado.texto.includes(palabra); });
+      });
+      var limite = 40;
+      coincidencias = coincidenciasNuevas.slice(0, limite).map(function (resultado) { return resultado.opcion; });
+      var visibles = [opciones[0]].concat(coincidencias);
+      var seleccion = lista.selectedOptions[0];
+      if (seleccion && elegido && !coincidencias.includes(seleccion)) visibles.splice(1, 0, seleccion);
+      filtrada = true;
+      lista.replaceChildren(...visibles);
+      lista.value = elegido;
+      lista.size = Math.min(5, visibles.length);
+      aviso.textContent = !coincidencias.length ? "No hay productos que coincidan."
+        : coincidenciasNuevas.length > limite ? "Se muestran 40 resultados. Escribí más para afinar la búsqueda." : "";
+    });
+
+    buscar.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+      if (e.key === "Escape") restaurar();
+      if (e.key === "ArrowDown" && coincidencias.length && buscar.value) {
+        e.preventDefault();
+        lista.focus();
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!buscar.value || !coincidencias.length) return;
+        if (coincidencias.length > 1) {
+          lista.focus();
+          return;
+        }
+        lista.value = coincidencias[0].value;
+        lista.dispatchEvent(new Event("change", { bubbles: true }));
+        lista.dispatchEvent(new Event("input", { bubbles: true }));
+        lista.focus();
+      }
+    });
+
+    lista.addEventListener("change", restaurar);
+    grupo.addEventListener("focusout", function (e) {
+      if (!grupo.contains(e.relatedTarget)) restaurar();
+    });
+  }
+
   function mejorar(raiz) {
+    raiz.querySelectorAll("select[data-con-precio]").forEach(prepararBuscadorProducto);
     raiz.querySelectorAll("input[data-por-defecto]").forEach(prepararLapiz);
     raiz.querySelectorAll("[data-quitar-fila], [data-agregar-fila]").forEach(function (b) { b.hidden = false; });
   }

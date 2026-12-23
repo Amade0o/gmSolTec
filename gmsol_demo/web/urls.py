@@ -43,11 +43,12 @@ urlpatterns = [
     path("clientes/parecidos/", views.clientes_parecidos, name="clientes_parecidos"),
     path("clientes/<int:numero>/", views.cliente_detalle, name="cliente_detalle"),
 
-    # Productos (el stock llega con la etapa 4)
+    # Catálogo de productos y stock disponible
     path("productos/", views.productos, name="productos"),
     path("productos/nuevo/", views.producto_nuevo, name="producto_nuevo"),
     path("productos/margen/", views.producto_margen, name="producto_margen"),
     path("productos/<int:numero>/", views.producto_detalle, name="producto_detalle"),
+    path("productos/<int:numero>/stock/", views.producto_stock, name="producto_stock"),
 
     # Catálogo: categorías, marcas, modelos, reparaciones y métodos de pago
     path("catalogo/", views_catalogo.catalogo, name="catalogo_inicio"),

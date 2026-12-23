@@ -58,7 +58,7 @@
 <h2 id="t-cambios">Cambios de este movimiento</h2>
 {% if cambios %}
 <ol class="linea-tiempo">
-{% for c in cambios %}<li class="{{ c.accion }}"><span class="sec">{{ c.fecha|date:"j M, H:i" }}</span> {{ c.frase }}</li>
+{% for c in cambios %}{% include "web/parciales/cambio_historial.html" with fecha_completa=True %}
 {% endfor %}</ol>
 {% else %}
 <p class="vacio">Sin cambios.</p>

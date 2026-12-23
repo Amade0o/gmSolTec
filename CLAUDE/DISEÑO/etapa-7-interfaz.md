@@ -73,7 +73,7 @@ gmsol_demo/
 | `/ventas/<n>/` | Detalle de la venta. Si cerró una orden, muestra sus equipos, productos y pagos | |
 | `/clientes/` | Clientes: búsqueda por nombre, teléfono o email; cantidad de órdenes y la última | |
 | `/clientes/nuevo/` | Alta de cliente ("Guardar y crear orden" abre Nueva orden con el cliente elegido) | `crear_cliente` |
-| `/productos/` | Productos: activos / desactivados / todos, por categoría, búsqueda por nombre o marca; margen calculado | `Producto.margen` |
+| `/productos/` | Productos: estados, categoría y búsqueda en vivo por partes del nombre, la marca o la categoría. Acceso directo a «Agregar stock» en la ficha. | `Producto.margen` |
 | `/productos/nuevo/`, `/productos/<n>/` | Alta y edición, margen en vivo (HTMX), activar/desactivar, últimas ventas | |
 | `/clientes/<n>/` | Ficha: datos editables, teléfonos (principal), órdenes, compras directas y saldo en órdenes abiertas | `agregar_telefono`, `marcar_telefono_principal`, `quitar_telefono` |
 | `/entregar/` | Entregar un equipo: buscar la orden, cobrar el saldo, cerrar | `cerrar_orden` |

@@ -93,6 +93,12 @@ class LineaProductoVentaInline(admin.TabularInline):
     readonly_fields = ("subtotal",)
 
 class PagoInline(admin.TabularInline):
+    can_delete = False
+
+    def has_change_permission(self, request, obj=None):
+        # Los cambios de importe o cuenta requieren los controles de Caja.
+        return False
+
     model = Pago
     extra = 1
     readonly_fields = ("recargo_monto", "total_cobrado", "retenido")
@@ -294,6 +300,11 @@ class DevolucionAdmin(admin.ModelAdmin):
     @admin.display(description="Estado")
     def estado(self, obj):
         return "Ya devuelta" if obj.devuelta else "Falta devolver"
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.devuelta:
+            return (*self.readonly_fields, "metodo_pago")
+        return self.readonly_fields
 
     def has_add_permission(self, request):
         return False        # se registran desde la orden

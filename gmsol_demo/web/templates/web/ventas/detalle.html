@@ -76,7 +76,7 @@
 <div class="saldo-caja ok">Pagada</div>
 {% if orden %}<a class="btn ancho" href="{% url 'web:orden_detalle' orden.id %}">Ver la orden #{{ orden.id }}</a>{% endif %}
 </section>
-{% if not orden %}<form method="post" class="eliminar no-imprimir">{% csrf_token %}<button class="enlace peligro" type="submit" name="accion" value="anular_venta" data-confirmar="¿Anular la venta #{{ venta.id }}? Se borran sus productos y sus pagos. Hacelo solo si se cargó por error." data-confirmar-si="Sí, anular la venta">Anular esta venta (cargada por error)</button></form>{% endif %}
+{% if not orden %}<form method="post" class="eliminar no-imprimir">{% csrf_token %}<button class="enlace peligro" type="submit" name="accion" value="anular_venta" data-confirmar="¿Anular la venta #{{ venta.id }}? Sus cobros dejarán de sumar en Caja. Hacelo solo si se cargó por error." data-confirmar-si="Sí, anular la venta">Anular esta venta (cargada por error)</button></form>{% endif %}
 </aside>
 </div>
 <p class="solo-imprimir sec">GM Soluciones tecnológicas · Impreso el {% now "j/n/Y H:i" %}</p>

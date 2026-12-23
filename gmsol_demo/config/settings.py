@@ -105,6 +105,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # Serializar las operaciones atómicas antes de leer los saldos de caja.
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE'},
     }
 }
 

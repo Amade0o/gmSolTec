@@ -65,12 +65,13 @@ def _exigir_que_no_quede_negativa(caja, variacion, que_pasaria):
 
 
 @transaction.atomic
-def registrar_movimiento(caja, tipo, monto, descripcion, nota="", *, orden=None, pago=None, devolucion=None, venta=None):
+def registrar_movimiento(caja, tipo, monto, descripcion, nota="", *, orden=None, pago=None, devolucion=None, venta=None,
+                         por_devolucion=False):
     """Crea un movimiento (el único lugar que lo hace). El monto va con signo: + entra, − sale."""
     _exigir_caja(caja)
     movimiento = MovimientoCaja(caja=caja, tipo=tipo, monto=monto, descripcion=descripcion,
                                 nota=(nota or "").strip(), fecha=timezone.now(), orden=orden,
-                                pago=pago, devolucion=devolucion, venta=venta)
+                                pago=pago, devolucion=devolucion, venta=venta, por_devolucion=por_devolucion)
     movimiento.full_clean()     # monto distinto de 0, signo y caja que corresponden al tipo
     _exigir_que_no_quede_negativa(caja, movimiento.monto, f"si salen {pesos(-movimiento.monto)}, la caja")
     movimiento.save()

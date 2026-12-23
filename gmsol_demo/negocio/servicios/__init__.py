@@ -17,6 +17,7 @@ from .caja import (
     anular_movimiento, cargar_saldo_inicial, corregir_movimiento, registrar_movimiento, saldo_de,
     saldos, tiene_saldo_inicial,
 )
+from .cobros import reservar_reparacion, reservar_todo
 from .clientes import (
     agregar_telefono, crear_cliente, eliminar_cliente, marcar_telefono_principal, quitar_telefono,
 )
@@ -27,7 +28,7 @@ from .ordenes import (
     crear_orden, eliminar_orden, entregar_orden, quitar_equipo, quitar_producto, quitar_reparacion,
 )
 from .pagos import (
-    agregar_pago, anular_devolucion, anular_venta_directa, devolver_reparacion,
+    agregar_pago, editar_pago, anular_devolucion, anular_venta_directa, devolver_reparacion,
     devolver_saldo_a_favor, marcar_devuelta, monto_para_devolver, quitar_pago, registrar_devolucion,
     vender_directo,
 )
@@ -44,5 +45,5 @@ __all__ = [
     "quitar_telefono",
     "anular_movimiento", "cargar_saldo_inicial", "corregir_movimiento", "registrar_movimiento",
     "saldo_de", "saldos", "tiene_saldo_inicial",
-    "anotar",
+    "anotar", "editar_pago", "reservar_reparacion", "reservar_todo",
 ]

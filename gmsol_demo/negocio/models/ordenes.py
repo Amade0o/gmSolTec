@@ -116,13 +116,16 @@ class OrdenTrabajo(Anulable):
                     if not m.anulado and m.caja.startswith("senas_")), Decimal("0.00"))
 
     @property
-    def por_liberar(self):
+    def reserva_necesaria(self):
         """Solo se libera lo cubierto por productos. El excedente a devolver se reserva."""
         productos = sum(l.subtotal for l in self.lineas_producto.all())
         cubierto = min(self.monto_pagado - self.monto_a_devolver, self.total)
         liberable = max(0, cubierto - (self.total - productos))
-        ya_liberado = self.monto_pagado - self.monto_retenido
-        return liberable - ya_liberado
+        return self.monto_pagado - liberable
+
+    @property
+    def por_liberar(self):
+        return self.monto_retenido - self.reserva_necesaria
 
     @property
     def cerrada(self):

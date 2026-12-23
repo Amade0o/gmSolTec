@@ -15,7 +15,7 @@ Versión mínima (paso 4.1); en el paso 4.7 se le da el diseño final.{% endcomm
 <section class="panel">
 <h2>{{ dia|date:"l j \d\e F" }}</h2>
 <ol class="linea-tiempo">
-{% for c in cambios %}<li class="{{ c.accion }}"><span class="sec">{{ c.fecha|date:"H:i" }}</span> {{ c.frase }}{% if c.movimiento_caja_id %} <a class="enlace" href="{% url 'web:movimiento_caja' c.movimiento_caja_id %}">Ver el movimiento</a>{% endif %}</li>
+{% for c in cambios %}<li class="{{ c.accion }}"><span class="sec">{{ c.fecha|date:"H:i" }}</span> {{ c.frase }}{% if c.accion == "correccion" and c.antes and c.despues %} <strong>{{ c.antes }} → {{ c.despues }}</strong>{% endif %}{% if c.movimiento_caja_id %} <a class="enlace" href="{% url 'web:movimiento_caja' c.movimiento_caja_id %}">Ver el movimiento</a>{% endif %}</li>
 {% endfor %}</ol>
 </section>
 {% empty %}

@@ -18,6 +18,8 @@
 <p class="aviso-anulado"><b>Anulado</b> el {{ movimiento.anulado_fecha|date:"j \d\e F, H:i" }}: no suma en la caja.{% if movimiento.anulado_motivo %} Motivo: {{ movimiento.anulado_motivo }}{% endif %}</p>
 {% elif not se_puede_tocar %}
 <p class="ayuda">Este movimiento viene de una orden, una venta o una devolución: se corrige desde ahí.</p>
+{% if movimiento.orden_id %}<a href="{% url 'web:orden_detalle' movimiento.orden_id %}">Ver orden #{{ movimiento.orden_id }}</a>
+{% elif movimiento.venta_id %}<a href="{% url 'web:venta_detalle' movimiento.venta_id %}">Ver venta #{{ movimiento.venta_id }}</a>{% endif %}
 {% endif %}
 </section>
 

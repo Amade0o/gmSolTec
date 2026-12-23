@@ -57,6 +57,7 @@ def caja(request):
     return render(request, "web/caja/caja.html", {
         "efectivo": saldos["efectivo"],
         "digital": saldos["digital"],
+        "digital_total": saldos["digital"] + saldos["senas_digital"],
         "senas_efectivo": saldos["senas_efectivo"],
         "senas_digital": saldos["senas_digital"],
         "senas_total": saldos["senas_efectivo"] + saldos["senas_digital"],

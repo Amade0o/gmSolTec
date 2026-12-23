@@ -28,6 +28,8 @@ class MetodoPago(models.Model):
         return f"{self.nombre} | {self.cuenta} | {self.recargo_porcentaje}%"
 
 class Pago(Anulable):
+    # El primer pago identifica el envío completo, incluso con dos medios de pago.
+    envio = models.UUIDField(null=True, blank=True, editable=False, unique=True)
     orden_trabajo = models.ForeignKey(OrdenTrabajo, on_delete=models.PROTECT,related_name="pagos", null = True, blank = True) #null y blank son para que no sea obligatorio, ya que un pago puede ser de una venta directa
     metodo_pago = models.ForeignKey(MetodoPago, on_delete=models.PROTECT, related_name="pagos")
     venta = models.ForeignKey("Venta", on_delete=models.PROTECT, null=True, blank=True, related_name="pagos")
@@ -87,11 +89,14 @@ class Pago(Anulable):
     def save(self, *args, al_entregar=False, **kwargs):
         from ..servicios.cobros import ingresar_pago
         nuevo = self._state.adding
+        if not nuevo:
+            raise ValidationError("Para modificar un pago usá Editar pago en la orden.")
+        if self.envio and Pago.todos.filter(envio=self.envio).exists():
+            raise ValidationError("Este cobro ya se registró. Revisá Caja antes de volver a cobrar.")
         if self.recargo_porcentaje is None:      # vacío → copia el del método
             self.recargo_porcentaje = self.metodo_pago.recargo_porcentaje
         super().save(*args, **kwargs)
-        if nuevo:
-            ingresar_pago(self, al_entregar)
+        ingresar_pago(self, al_entregar)
 
     def delete(self, *args, **kwargs):
         from ..servicios.pagos import quitar_pago
@@ -165,7 +170,9 @@ class Devolucion(Anulable):
     def save(self, *args, **kwargs):
         from ..servicios.cobros import egresar_devolucion
         previa = Devolucion.todos.filter(pk=self.pk).first() if self.pk else None
-        if previa and previa.devuelta and previa.metodo_pago_id != self.metodo_pago_id:
+        if previa and previa.devuelta and (
+                previa.metodo_pago_id != self.metodo_pago_id or previa.monto != self.monto
+                or previa.fecha_devolucion != self.fecha_devolucion):
             raise ValidationError("La devolución ya se hizo. Revisá el método registrado.")
         if self.monto is None and self.linea_reparacion_id:
             self.monto = self.linea_reparacion.precio_vendido

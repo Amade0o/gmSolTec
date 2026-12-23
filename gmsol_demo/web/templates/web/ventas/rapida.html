@@ -10,6 +10,7 @@
       hx-post="{% url 'web:venta_rapida_resumen' %}" hx-trigger="load, input delay:300ms"
       hx-target="#resumen" hx-swap="innerHTML" hx-sync="this:replace">
 {% csrf_token %}
+<input type="hidden" name="envio" value="{{ envio }}">
 <div class="pasos">
 <section class="panel">
 <h2><span class="paso">1</span>Productos</h2>

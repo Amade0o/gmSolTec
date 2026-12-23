@@ -8,6 +8,7 @@ Secciones: Inicio · Órdenes (lista, nueva, detalle, entregar) · Venta rápida
 Devoluciones · Ventas · Clientes · Productos.
 """
 from datetime import timedelta
+from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -197,6 +198,8 @@ def orden_nueva(request):
         if all(validos):
             sena = f["sena"]
             pagos = [sena.save(commit=False)] if sena.has_changed() else []
+            if pagos:
+                pagos[0].envio = request.POST.get("envio") or None
             try:
                 with transaction.atomic():      # si la orden falla, tampoco se crea el cliente nuevo
                     orden = servicios.crear_orden(
@@ -212,7 +215,7 @@ def orden_nueva(request):
         cliente = request.GET.get("cliente", "")
         f = _formularios_nueva_orden(cliente=int(cliente) if cliente.isdigit() else None)
         elegido = cliente
-    return render(request, "web/ordenes/nueva.html", {**f, "oc": _opciones_cliente("cli-cliente", elegido=elegido)})
+    return render(request, "web/ordenes/nueva.html", {**f, "envio": uuid4(), "oc": _opciones_cliente("cli-cliente", elegido=elegido)})
 
 
 @login_required
@@ -297,8 +300,24 @@ def _hacer_accion(request, orden, accion, f):
         if not f["pago_form"].is_valid():
             return None
         datos = f["pago_form"].cleaned_data
-        servicios.agregar_pago(orden, datos["metodo_pago"], datos["monto"], datos["recargo_porcentaje"])
+        servicios.agregar_pago(orden, datos["metodo_pago"], datos["monto"], datos["recargo_porcentaje"],
+                              envio=post.get("envio") or None)
         return "Pago registrado."
+    if accion == "reservar_reparacion":
+        servicios.reservar_reparacion(orden)
+        return "El importe de productos pasó a la caja disponible."
+    if accion == "reservar_todo":
+        servicios.reservar_todo(orden)
+        return "Todo lo pagado volvió a Señas."
+    if accion == "editar_pago":
+        pago = get_object_or_404(Pago, pk=_numero(post.get("pago")), orden_trabajo=orden)
+        form = PagoForm(post, prefix=f"editar-{pago.pk}")
+        if not form.is_valid():
+            f["edicion"] = (pago.pk, form)
+            return None
+        servicios.editar_pago(pago, form.cleaned_data["metodo_pago"], form.cleaned_data["monto"],
+                              form.cleaned_data["recargo_porcentaje"])
+        return "Pago actualizado. Revisá el importe reservado en Señas."
     if accion == "quitar_pago":
         pago = get_object_or_404(Pago, pk=_numero(post.get("pago")), orden_trabajo=orden)
         servicios.quitar_pago(pago)
@@ -365,7 +384,15 @@ def orden_detalle(request, numero):
         equipo.form_reparacion = (f["reparacion_form"] if equipo.id == f["reparacion_equipo"]
                                   else LineaReparacionForm(prefix="rep", auto_id=f"id_eq{equipo.id}_%s",
                                                            sin_revision=ya_tiene_revision))
+    if not orden.cerrada:
+        numero_editado, formulario = f.get("edicion", (None, None))
+        for pago in orden.pagos.all():
+            pago.edicion = (formulario if pago.pk == numero_editado else
+                            PagoForm(instance=pago, prefix=f"editar-{pago.pk}"))
     return render(request, "web/ordenes/detalle.html", {
+        "envio": uuid4(),
+        "liberar": orden.por_liberar if not orden.cerrada else 0,
+        "reserva": orden.monto_retenido,
         "orden": orden, "estados_equipo": EQUIPO_ORDEN_ESTADO_CHOICES, **f,
         "metodo_devolucion": MetodoForm(prefix="dv"),
     })
@@ -455,14 +482,17 @@ def venta_rapida(request):
             lineas = _lineas(f["productos"])
             try:
                 total = _total_lineas(f["productos"])
-                venta = servicios.vender_directo(lineas, _pagos_de_venta(f["pagos"], total), cliente=cliente_elegido)
+                pagos = _pagos_de_venta(f["pagos"], total)
+                if pagos:
+                    pagos[0].envio = request.POST.get("envio") or None
+                venta = servicios.vender_directo(lineas, pagos, cliente=cliente_elegido)
             except (ValidationError, ReglaDeNegocioError) as error:
                 _avisar_error(request, error)
             else:
                 messages.success(request, f"Venta #{venta.id} registrada. Está en el Registro de ventas.")
                 return redirect("web:venta_rapida")
     return render(request, "web/ventas/rapida.html", {
-        **f, "oc": _opciones_cliente("cliente", elegido=cliente_elegido.pk if cliente_elegido else None),
+        **f, "envio": uuid4(), "oc": _opciones_cliente("cliente", elegido=cliente_elegido.pk if cliente_elegido else None),
     })
 
 
@@ -778,8 +808,8 @@ def lista_clientes(request):
     consulta = Cliente.objects.all()
     if q:
         consulta = consulta.filter(pk__in=_buscar_clientes(q))
-    consulta = (consulta.annotate(cant_ordenes=Count("ordenes", distinct=True),
-                                  ultima_orden=Max("ordenes__fecha_recepcion"))
+    consulta = (consulta.annotate(cant_ordenes=Count("ordenes", filter=Q(ordenes__anulado=False), distinct=True),
+                                  ultima_orden=Max("ordenes__fecha_recepcion", filter=Q(ordenes__anulado=False)))
                 .prefetch_related("telefonos").order_by("nombre"))
     pagina = Paginator(consulta, 50).get_page(request.GET.get("pagina"))
     return render(request, "web/clientes/lista.html", {"pagina": pagina, "q": q})
@@ -903,9 +933,9 @@ def productos(request):
 def _ultimos_movimientos(producto, cuantos=10):
     """Las últimas veces que se vendió, en ventas directas y en órdenes, de la más nueva a la más vieja."""
     directas = [(l.venta.fecha, l, l.venta, None) for l in
-                producto.lineaproductoventas.select_related("venta").order_by("-venta__fecha")[:cuantos]]
+                producto.lineaproductoventas.filter(venta__anulado=False).select_related("venta").order_by("-venta__fecha")[:cuantos]]
     en_ordenes = [(l.orden_trabajo.fecha_recepcion, l, None, l.orden_trabajo) for l in
-                  producto.lineaproductoordens.select_related("orden_trabajo").order_by("-orden_trabajo__fecha_recepcion")[:cuantos]]
+                  producto.lineaproductoordens.filter(orden_trabajo__anulado=False).select_related("orden_trabajo").order_by("-orden_trabajo__fecha_recepcion")[:cuantos]]
     return sorted(directas + en_ordenes, key=lambda m: m[0], reverse=True)[:cuantos]
 
 

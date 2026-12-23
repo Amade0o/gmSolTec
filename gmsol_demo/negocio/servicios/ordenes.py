@@ -49,7 +49,7 @@ def crear_orden(cliente, equipo, lineas_reparacion, lineas_producto=(), pagos=()
     for linea in lineas_producto:
         agregar_producto(orden, linea)
     for pago in pagos:
-        agregar_pago(orden, pago.metodo_pago, pago.monto, pago.recargo_porcentaje)
+        agregar_pago(orden, pago.metodo_pago, pago.monto, pago.recargo_porcentaje, envio=pago.envio)
     return orden
 
 

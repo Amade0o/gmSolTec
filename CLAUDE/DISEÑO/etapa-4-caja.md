@@ -1,7 +1,7 @@
 # GMSol — Etapa 4: caja, stock y fiados (v1)
 
 > **Uso:** documento de diseño para cargar como contexto. Complementa a [0_Plan.md](../MODULOS/0_Plan.md), al [diagrama de clases v6](../MODULOS/diagrama-clases-modulos-1-a-3-v6.md), a [notas_respecto_a_pagos.txt](../NOTAS_PERSONALES/notas_respecto_a_pagos.txt) y a [etapa-7-interfaz.md](etapa-7-interfaz.md).
-> **Estado (21/11/2026):** decisiones cerradas con el desarrollador (queda abierta la §3.3). Nada de esto está programado todavía.
+> **Estado** · Pasos 4.0 a 4.2 implementados. Siguen los movimientos manuales (4.3). Queda abierta la §3.3.
 > **Leyenda:** ✅ decidido por el desarrollador · 💡 propuesta (falta confirmar) · ❓ pregunta abierta
 
 ---
@@ -46,7 +46,7 @@
 
 ### 3.1 Lo retenido (señas) ✅
 
-**Problema:** hoy un pago de una orden abierta queda "retenido" solo como un cálculo. El efectivo de la seña está apartado físicamente, pero una seña por transferencia ya está en el banco, mezclada con el resto.
+**Criterio de reserva.** Cada pago de una orden abierta genera un movimiento de seña. El efectivo de la seña está apartado físicamente, pero una seña por transferencia ya está en el banco, mezclada con el resto.
 
 **Propuesta:**
 1. Todo pago de una **orden abierta** entra en la caja **Señas**, del lado de su cuenta (efectivo o digital).
@@ -75,7 +75,7 @@
 | Pago de una venta, de un fiado o del saldo al entregar | Venta rápida, cobrar, entregar | Efectivo, Digital |
 | Reservar solo la reparación | Botón en la orden (§3.1) | Señas → Efectivo/Digital |
 | Devolución | Marcar devuelta | La caja de donde sale (por el método, que deja de ser informativo ✅) |
-| **Retiro del dueño** ✅ | Botón "Registrar retiro" | Cualquiera (sale "de todos lados") |
+| **Retiro del dueño** ✅ | Botón "Registrar retiro" | Efectivo o Digital disponibles |
 | Gasto del negocio | Botón "Registrar gasto" | Efectivo, Digital |
 | Pago de mercadería | Botón "Registrar compra de mercadería" (lo mínimo de la etapa 5) | Efectivo, Digital |
 | Pase entre cajas | "Pasé plata de efectivo a digital" (depósito) o al revés | Las dos |
@@ -231,8 +231,8 @@ Cada `__init__.py` vuelve a exportar todo, así el resto del código sigue escri
 |---|---|---|
 | 4.0 ✅ | Renombrar `catalogo` → `negocio` y dividir archivos (§9). Hecho en la rama `etapa-4-caja` | Pasan los 361 tests |
 | 4.1 ✅ | Cajas, `MovimientoCaja`, historial, saldo inicial de ejemplo (ver §11.1) | Pantallas Caja, Movimiento e Historial (mínimas) |
-| 4.2 | Conectar el dinero existente: pagos → Señas, entregar → pase, devoluciones, venta rápida, corregir y anular | Hacer una orden completa y verla en la caja |
-| 4.3 | Retiros, gastos, compra de mercadería, pases, "Conté y hay $X" | Los botones de la caja |
+| 4.2 ✅ | Conectar el dinero existente: pagos → Señas, entregar → pase, devoluciones, venta rápida, corregir y anular | Hacer una orden completa y verla en la caja |
+| 4.3 | Aportes de dinero a Efectivo o Digital, retiros del dueño, gastos, compra de mercadería, pases, "Conté y hay $X" | Los botones de la caja |
 | 4.4 | Stock: movimientos, "No lleva stock", bloqueo, "Corregir el stock" | Columna "Hay" y el bloqueo al vender |
 | 4.5 | Fiados (en venta rápida y en órdenes) | Vender fiado, entregar debiendo y cobrarlo después |
 | 4.6 | Controles automáticos y preguntas de vez en cuando | La pantalla "Revisar que todo esté bien" |
@@ -257,6 +257,17 @@ Cada `__init__.py` vuelve a exportar todo, así el resto del código sigue escri
 | Pantallas | `web/views_caja.py`, `web/templates/web/caja/`, `historial.html` | Caja (saldos, saldo inicial, movimientos), Movimiento (corregir y anular), Historial (por día de Argentina) |
 | Confirmar | `web/static/web/js/app.js` | La confirmación repite lo escrito: *"¿Guardar $ 150.000 como saldo inicial de Efectivo?"* |
 | Tests | `negocio/tests/test_caja.py`, `test_caja_al_azar.py`, `web/tests/test_caja_pantallas.py` | 80 tests nuevos. Cobertura con ramas: 100 % en servicios y modelos de la caja. La prueba al azar se verificó metiéndole un error a propósito: lo detectó |
+
+### 11.2 Integración con Caja (4.2)
+
+- Cada pago aporta su importe base a Caja. El recargo figura aparte en la operación.
+- Las órdenes abiertas anteriores se incorporan con sus señas pendientes, descontando las devoluciones hechas. Los saldos iniciales cubren las operaciones ya cerradas.
+- En una orden mixta se puede liberar la parte cubierta de productos. Se prioriza la cuenta del último pago. «Volver a reservar todo» repone desde las cuentas de origen.
+- Una devolución pendiente sigue reservada. Al confirmarla por otro medio, se libera la seña de esa orden y se exige saldo disponible en el medio elegido.
+- La edición de un pago vuelve a reservar lo liberado. Una anulación conserva el movimiento y su historial. Los pagos que ya respaldan devoluciones requieren revisar el importe disponible de la orden.
+- Los retiros personales, aportes y pases del paso 4.3 llevarán su propio motivo. El saldo inicial se usa una sola vez por cuenta.
+
+Prueba corta con datos ficticios · Crear una orden de $1.000 con $400 de seña en efectivo. Marcar el equipo arreglado y cobrar $600 por transferencia al entregar. Señas vuelve al importe previo, Efectivo sube $400 y Digital sube $600.
 
 ## 12. Datos de ejemplo (para desarrollo)
 

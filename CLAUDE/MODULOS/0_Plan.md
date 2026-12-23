@@ -1,7 +1,7 @@
 # GMSol — Plan del proyecto (v3)
 
 > **Uso:** hoja de ruta corta para cargar como contexto. Los detalles de cada etapa están en sus propios `.md`.
-> **Estado al 21/11/2026:** etapas 1, 2, 3 y casi toda la 7 terminadas, 361 tests pasando. **Lo próximo: la demo y la etapa 4 (diseño en revisión).** Los fiados (antes 3b) pasan a la beta; GoCuotas queda para después.
+> **Estado** · Etapas 1 a 3, pantallas 7.0–7.8 y pasos 4.0–4.2 implementados. Sigue **4.3, movimientos manuales**. Fiados entra en la beta. GoCuotas queda para después.
 > **Vocabulario:** **Venta** = registro interno que cierra una transacción e impacta stock y caja. **Comprobante ARCA** = documento legal (etapa 8).
 > **Leyenda:** ✅ hecho · 🔄 en curso · ⬜ pendiente · ⏭️ después de la versión final
 
@@ -28,7 +28,7 @@
 | | 2 | Orden de trabajo | Orden, equipos, líneas de reparación y de producto, estado calculado | ✅ |
 | | 3 | Pagos y ventas | Métodos de pago y recargos, pagos parciales, ventas, devoluciones | ✅ |
 | | 7 | Pantallas propias | Pasos 7.0 a 7.8 (ver [etapa-7-interfaz.md](../DISEÑO/etapa-7-interfaz.md)). Faltan caja y stock | 🔄 |
-| Beta | 4 | **Caja, stock y fiados** 👈 | Cajas de efectivo, digital y señas; movimientos de caja y de stock; retiros, gastos y compra de mercadería; corregir y anular con historial; controles automáticos. Diseño en [etapa-4-caja.md](../DISEÑO/etapa-4-caja.md). ✅ Paso 4.0: la app `catalogo` pasó a llamarse `negocio` (21/11/2026). Fuentes: mirar [Registro.xlsx](../NOTAS_PERSONALES/Registro.xlsx), [notas_respecto_a_pagos.txt](../NOTAS_PERSONALES/notas_respecto_a_pagos.txt) y lo que surja de la demo | ⬜ |
+| Beta | 4 | **Caja, stock y fiados** 👈 | Cajas de efectivo, digital y señas; movimientos de caja y de stock; retiros, gastos y compra de mercadería; corregir y anular con historial; controles automáticos. Diseño en [etapa-4-caja.md](../DISEÑO/etapa-4-caja.md). ✅ Pasos 4.0–4.2, reorganización de negocio, caja e integración con órdenes y ventas. Fuentes: mirar [Registro.xlsx](../NOTAS_PERSONALES/Registro.xlsx), [notas_respecto_a_pagos.txt](../NOTAS_PERSONALES/notas_respecto_a_pagos.txt) y lo que surja de la demo | 🔄 |
 | | 7 | Pantallas de caja y stock | Junto con la etapa 4 | ⬜ |
 | | 10 | Impresión | Ya imprime la orden y el comprobante desde el navegador. Falta: texto real de las condiciones, "Guardar e imprimir", probar en su impresora | 🔄 |
 | | 11 | Datos iniciales y migración | Su catálogo y precios desde los Excel (script de importación). El stock y los saldos iniciales se cargan a mano el día de la instalación | ⬜ |

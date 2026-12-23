@@ -9,7 +9,7 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 
 <div class="cajas">
 <a class="caja-saldo" href="?caja=efectivo"><span class="caja-nombre">Efectivo</span><b>{{ efectivo|pesos }}</b><span class="ayuda">Billetes del local</span></a>
-<a class="caja-saldo" href="?caja=digital"><span class="caja-nombre">Digital</span><b>{{ digital|pesos }}</b><span class="ayuda">Banco, Mercado Pago y Naranja X, todo junto</span></a>
+<a class="caja-saldo" href="?caja=digital"><span class="caja-nombre">Digital</span><b>{{ digital|pesos }}</b><span class="ayuda">Con señas digitales · {{ digital_total|pesos }}</span></a>
 <div class="caja-senas">
 <span class="caja-nombre">Señas <span class="ayuda">· plata de órdenes abiertas: no se usa</span></span>
 <b>{{ senas_total|pesos }}</b>

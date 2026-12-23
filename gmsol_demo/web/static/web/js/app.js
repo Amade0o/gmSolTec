@@ -46,11 +46,11 @@
   // "nombre" del formulario (de un desplegable, el texto elegido; de un campo "monto", en pesos).
   // Ej.: data-confirmar="¿Cargar {monto} como saldo inicial de {caja}?"
   function completarPregunta(pregunta, form) {
-    return pregunta.replace(/\{(\w+)\}/g, function (todo, nombre) {
+    return pregunta.replace(/\{([\w-]+)\}/g, function (todo, nombre) {
       var campo = form.elements[nombre];
       if (!campo) return todo;
       if (campo.tagName === "SELECT") return campo.selectedIndex >= 0 ? campo.options[campo.selectedIndex].text : "";
-      if (nombre.indexOf("monto") === 0) {
+      if (nombre.indexOf("monto") === 0 || nombre.endsWith("-monto")) {
         var numero = Number(campo.value);
         return isFinite(numero) && campo.value !== ""
           ? "$ " + numero.toLocaleString("es-AR", { maximumFractionDigits: 2 }) : "(sin monto)";

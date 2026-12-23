@@ -123,20 +123,50 @@
 <tr><td class="sec">{{ pago.fecha|date:"j M, H:i" }}</td><td>{{ pago.metodo_pago.nombre }}</td><td class="der">{{ pago.monto|pesos }}</td>
 <td class="der sec">{% if pago.recargo_porcentaje %}{{ pago.recargo_porcentaje|floatformat:"-2" }}% · {{ pago.recargo_monto|pesos }}{% else %}—{% endif %}</td>
 <td class="der">{{ pago.total_cobrado|pesos }}</td>
-<td class="der">{% if not orden.cerrada %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="quitar_pago"><input type="hidden" name="pago" value="{{ pago.id }}"><button class="enlace" type="submit" data-confirmar="¿Quitar el pago de {{ pago.monto|pesos }} ({{ pago.metodo_pago.nombre }})? Hacelo solo si se cargó por error. Si le devolvés la plata al cliente, eso es una devolución." data-confirmar-si="Sí, quitar el pago">Quitar<span class="oculto"> el pago de {{ pago.monto|pesos }}</span></button></form>{% endif %}</td></tr>
+<td class="der">{% if not orden.cerrada %}
+<details{% if pago.edicion.is_bound %} open{% endif %}>
+<summary>Editar pago</summary>
+<form method="post" class="panel">{% csrf_token %}
+<input type="hidden" name="accion" value="editar_pago">
+<input type="hidden" name="pago" value="{{ pago.id }}">
+{% include "web/parciales/errores_form.html" with form=pago.edicion %}
+{% for campo in pago.edicion %}{% include "web/parciales/campo.html" with campo=campo %}{% endfor %}
+<button type="submit" class="btn pri" data-confirmar="¿Cambiar el pago #{{ pago.id }} de {{ pago.monto|pesos }} a {editar-{{ pago.pk }}-monto} por {editar-{{ pago.pk }}-metodo_pago}? Todo lo pagado quedará en Señas.">Guardar cambios</button>
+</form>
+</details>
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="quitar_pago"><input type="hidden" name="pago" value="{{ pago.id }}"><button class="enlace" type="submit" data-confirmar="¿Quitar el pago de {{ pago.monto|pesos }} ({{ pago.metodo_pago.nombre }})? Hacelo solo si se cargó por error. Si le devolvés la plata al cliente, eso es una devolución." data-confirmar-si="Sí, quitar el pago">Quitar<span class="oculto"> el pago de {{ pago.monto|pesos }}</span></button></form>{% endif %}</td></tr>
 {% endfor %}
 </tbody></table></div>
 {% else %}<p class="vacio">Sin pagos.</p>{% endif %}
 {% if not orden.cerrada %}
+{% if orden.monto_pagado %}
+<div class="panel">
+<strong>En Señas · {{ reserva|pesos }}</strong>
+{% if liberar > 0 %}
+<p>Podés pasar {{ liberar|pesos }} de productos pagados a la caja disponible.</p>
+<form method="post">{% csrf_token %}
+<button class="btn" name="accion" value="reservar_reparacion" data-confirmar="¿Pasar {{ liberar|pesos }} de Señas a la caja disponible por los productos de esta orden?">Reservar solo la reparación</button>
+</form>
+{% elif liberar < 0 %}
+<p class="aviso error">La orden cambió. Faltan reservar {{ liberar|pesos }}.</p>
+{% endif %}
+{% if reserva < orden.monto_pagado %}
+<form method="post">{% csrf_token %}
+<button class="btn" name="accion" value="reservar_todo" data-confirmar="¿Volver a dejar {{ orden.monto_pagado|pesos }} en Señas para esta orden?">Volver a reservar todo</button>
+</form>
+{% endif %}
+</div>
+{% endif %}
 <form method="post" class="agregar-destacado" aria-labelledby="agregar-pago">{% csrf_token %}
 <input type="hidden" name="accion" value="pago">
+<input type="hidden" name="envio" value="{{ envio }}">
 <p class="titulo-agregar" id="agregar-pago">+ Registrar un pago del cliente</p>
 {% include "web/parciales/errores_form.html" with form=pago_form %}
 <div class="fila-campos">
 {% include "web/parciales/campo.html" with campo=pago_form.metodo_pago %}
 {% include "web/parciales/campo.html" with campo=pago_form.monto %}
 {% include "web/parciales/campo.html" with campo=pago_form.recargo_porcentaje %}
-<button class="btn pri" type="submit">Registrar pago</button>
+<button class="btn pri" type="submit" data-confirmar="¿Registrar {pago-monto} por {pago-metodo_pago} en Señas?">Registrar pago</button>
 </div>
 </form>
 {% endif %}
@@ -182,7 +212,7 @@
 <div><dt>Pagado</dt><dd>{{ orden.monto_pagado|pesos }}</dd></div>
 {% if orden.monto_devuelto %}<div class="sec"><dt>Ya devuelto</dt><dd>{{ orden.monto_devuelto|pesos }}</dd></div>{% endif %}
 {% if orden.monto_a_devolver %}<div class="sec"><dt>Falta devolver</dt><dd>{{ orden.monto_a_devolver|pesos }}</dd></div>{% endif %}
-{% if orden.monto_retenido %}<div class="sec"><dt>Reservado hasta el retiro</dt><dd>{{ orden.monto_retenido|pesos }}</dd></div>{% endif %}
+{% if reserva %}<div class="sec"><dt>Reservado hasta el retiro</dt><dd>{{ reserva|pesos }}</dd></div>{% endif %}
 </dl>
 {% if orden.cerrada %}
 <div class="saldo-caja ok">Entregada<small><a href="{% url 'web:venta_detalle' orden.venta.id %}">Venta #{{ orden.venta.id }}</a> · {{ orden.venta.fecha|date:"j M, H:i" }}</small></div>

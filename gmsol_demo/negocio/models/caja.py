@@ -69,6 +69,7 @@ CAJAS_DEL_TIPO = {
 
 class MovimientoCaja(models.Model):
     """Una entrada (+) o salida (−) de plata en una caja."""
+    por_devolucion = models.BooleanField(default=False, editable=False)
     orden = models.ForeignKey("OrdenTrabajo", null=True, blank=True, on_delete=models.PROTECT,
                               related_name="movimientos")
     pago = models.OneToOneField("Pago", null=True, blank=True, on_delete=models.PROTECT,

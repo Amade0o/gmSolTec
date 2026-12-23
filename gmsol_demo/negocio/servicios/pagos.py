@@ -18,7 +18,7 @@ from .comun import ReglaDeNegocioError, exigir_orden_abierta
 
 
 @transaction.atomic
-def vender_directo(lineas, pagos, cliente=None):
+def vender_directo(lineas, pagos, cliente=None, *, fiado=False, envio=None):
     """Crea una venta directa (sin orden) con sus productos y sus pagos.
 
     lineas: lista de LineaProductoVenta sin guardar (producto y cantidad_adquirida;
@@ -38,10 +38,15 @@ def vender_directo(lineas, pagos, cliente=None):
             linea.precio_vendido = linea.producto.precio_venta
 
     total = sum(linea.subtotal for linea in lineas)
-    if sum(pago.monto for pago in pagos) != total:
+    pagado = sum(pago.monto for pago in pagos)
+    if pagado > total or (pagado < total and not fiado):
         raise ReglaDeNegocioError("Los pagos deben sumar exactamente el total de la venta.")
+    if pagado < total and cliente is None:
+        raise ReglaDeNegocioError("Elegí un cliente para registrar la venta fiada.")
+    if envio and (Venta.todos.filter(envio=envio).exists() or Pago.todos.filter(envio=envio).exists()):
+        raise ReglaDeNegocioError("Este cobro ya se registró. Revisá el Registro de ventas.")
 
-    venta = Venta.objects.create(cliente=cliente, total=total)
+    venta = Venta.objects.create(cliente=cliente, total=total, fiada=pagado < total, envio=envio)
     for linea in lineas:
         linea.venta = venta
         linea.full_clean()

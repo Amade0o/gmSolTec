@@ -70,10 +70,13 @@
 <h2>Resumen</h2>
 <dl class="cuentas">
 <div><dt>Total</dt><dd>{{ venta.total|pesos }}</dd></div>
-{% if total_cobrado != venta.total %}<div class="sec"><dt>Cobrado con recargos</dt><dd>{{ total_cobrado|pesos }}</dd></div>{% endif %}
+{% if venta.fiada or total_cobrado != venta.total %}<div class="sec"><dt>Cobrado{% if total_cobrado != venta.monto_pagado %} con recargos{% endif %}</dt><dd>{{ total_cobrado|pesos }}</dd></div>{% endif %}
 {% if orden.monto_devuelto %}<div class="sec"><dt>Devuelto al cliente</dt><dd>{{ orden.monto_devuelto|pesos }}</dd></div>{% endif %}
 </dl>
-<div class="saldo-caja ok">Pagada</div>
+{% if venta.fiada and venta.monto_adeudado > 0 %}
+<div class="saldo-caja debe">Pendiente {{ venta.monto_adeudado|pesos }}</div>
+<a class="btn pri ancho" href="{% url 'web:fiado_cobrar' venta.pk %}">Cobrar fiado</a>
+{% else %}<div class="saldo-caja ok">Pagada</div>{% endif %}
 {% if orden %}<a class="btn ancho" href="{% url 'web:orden_detalle' orden.id %}">Ver la orden #{{ orden.id }}</a>{% endif %}
 </section>
 {% if not orden %}<form method="post" class="eliminar no-imprimir">{% csrf_token %}<button class="enlace peligro" type="submit" name="accion" value="anular_venta" data-confirmar="¿Anular la venta #{{ venta.id }}? Sus cobros dejarán de sumar en Caja. Hacelo solo si se cargó por error." data-confirmar-si="Sí, anular la venta">Anular esta venta (cargada por error)</button></form>{% endif %}

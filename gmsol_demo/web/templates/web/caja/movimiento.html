@@ -19,6 +19,8 @@
 <p class="aviso-anulado"><b>Anulado</b> el {{ movimiento.anulado_fecha|date:"j \d\e F, H:i" }}: no suma en la caja.{% if movimiento.anulado_motivo %} Motivo: {{ movimiento.anulado_motivo }}{% endif %}</p>
 {% elif movimiento.tipo == "ajuste" %}
 <p class="ayuda">Este movimiento registra la diferencia de un conteo. Para registrar un conteo nuevo, volvé a <a href="{% url 'web:caja' %}?movimiento=conteo">Revisar saldo</a>.</p>
+{% elif es_pago_fiado %}
+<p class="ayuda"><a class="enlace" href="{% url 'web:venta_detalle' movimiento.venta_id %}">Ver venta #{{ movimiento.venta_id }}</a>. Si anulás este cobro, el importe vuelve a quedar pendiente en «Me deben».</p>
 {% elif not se_puede_editar %}
 <p class="ayuda">Este movimiento viene de una orden, una venta o una devolución: se corrige desde ahí.</p>
 {% if movimiento.orden_id %}<a href="{% url 'web:orden_detalle' movimiento.orden_id %}">Ver orden #{{ movimiento.orden_id }}</a>

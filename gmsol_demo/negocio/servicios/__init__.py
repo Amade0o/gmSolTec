@@ -34,6 +34,7 @@ from .pagos import (
     vender_directo,
 )
 from .stock import StockInsuficiente, disponible, guardar_conteo_stock, registrar_entrada_stock, desactivar_control_stock
+from .fiados import anular_cobro_de_fiado, cobrar_fiado, cobrar_pendiente_de_orden
 
 __all__ = [
     "ReglaDeNegocioError", "exigir_orden_abierta",
@@ -52,4 +53,5 @@ __all__ = [
     "anotar", "editar_pago", "reservar_reparacion", "reservar_todo",
     "StockInsuficiente", "disponible", "guardar_conteo_stock", "registrar_entrada_stock",
     "desactivar_control_stock",
+    "anular_cobro_de_fiado", "cobrar_fiado", "cobrar_pendiente_de_orden",
 ]

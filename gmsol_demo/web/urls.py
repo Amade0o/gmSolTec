@@ -2,7 +2,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views, views_caja, views_catalogo
+from . import views, views_caja, views_catalogo, views_fiados
 
 app_name = "web"
 
@@ -26,6 +26,9 @@ urlpatterns = [
     # Ventas: las directas y las que cerraron una orden
     path("ventas/", views.ventas, name="ventas"),
     path("ventas/<int:numero>/", views.venta_detalle, name="venta_detalle"),
+    path("me-deben/", views_fiados.me_deben, name="me_deben"),
+    path("me-deben/venta/<int:numero>/cobrar/", views_fiados.fiado_cobrar, name="fiado_cobrar"),
+    path("me-deben/orden/<int:numero>/cobrar/", views_fiados.orden_pendiente_cobrar, name="orden_pendiente_cobrar"),
 
     # Devoluciones: acá se marca que el dinero ya se devolvió
     path("devoluciones/", views.devoluciones, name="devoluciones"),

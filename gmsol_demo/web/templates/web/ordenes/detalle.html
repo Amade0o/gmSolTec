@@ -115,11 +115,11 @@
 {# ---------- Pagos ---------- #}
 <section class="panel">
 <h2 id="t-pagos">Pagos</h2>
-{% if orden.pagos.all %}
+{% if pagos_orden %}
 <div class="tabla-scroll" tabindex="0" role="region" aria-labelledby="t-pagos"><table>
 <thead><tr><th scope="col">Fecha</th><th scope="col">Método</th><th scope="col" class="der">Monto</th><th scope="col" class="der">Recargo</th><th scope="col" class="der">Cobrado</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
 <tbody>
-{% for pago in orden.pagos.all %}
+{% for pago in pagos_orden %}
 <tr><td class="sec">{{ pago.fecha|date:"j M, H:i" }}</td><td>{{ pago.metodo_pago.nombre }}</td><td class="der">{{ pago.monto|pesos }}</td>
 <td class="der sec">{% if pago.recargo_porcentaje %}{{ pago.recargo_porcentaje|floatformat:"-2" }}% · {{ pago.recargo_monto|pesos }}{% else %}—{% endif %}</td>
 <td class="der">{{ pago.total_cobrado|pesos }}</td>
@@ -215,7 +215,7 @@
 {% if reserva %}<div class="sec"><dt>Reservado hasta el retiro</dt><dd>{{ reserva|pesos }}</dd></div>{% endif %}
 </dl>
 {% if orden.cerrada %}
-<div class="saldo-caja ok">Entregada<small><a href="{% url 'web:venta_detalle' orden.venta.id %}">Venta #{{ orden.venta.id }}</a> · {{ orden.venta.fecha|date:"j M, H:i" }}</small></div>
+<div class="saldo-caja {% if orden.venta.fiada and orden.monto_adeudado > 0 %}debe{% else %}ok{% endif %}">Entregada{% if orden.venta.fiada and orden.monto_adeudado > 0 %} · Debe {{ orden.monto_adeudado|pesos }}{% endif %}<small><a href="{% url 'web:venta_detalle' orden.venta.id %}">Venta #{{ orden.venta.id }}</a> · {{ orden.venta.fecha|date:"j M, H:i" }}</small></div>
 {% else %}
 <div class="saldo-caja {{ orden|saldo_clase }}">{{ orden|saldo }}</div>
 {% endif %}

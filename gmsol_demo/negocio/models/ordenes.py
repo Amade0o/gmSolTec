@@ -98,6 +98,8 @@ class OrdenTrabajo(Anulable):
     @property
     def monto_pagado(self):
         # Lo que pagó el cliente menos lo que ya se le devolvió
+        if self.cerrada:
+            return self.venta.monto_pagado
         total = Decimal("0.00")
 
         for pago in self.pagos.all():
@@ -106,6 +108,8 @@ class OrdenTrabajo(Anulable):
 
     @property 
     def monto_adeudado(self):
+        if self.cerrada:
+            return self.venta.monto_adeudado
         return self.total - self.monto_pagado
 
     @property

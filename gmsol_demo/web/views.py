@@ -35,7 +35,7 @@ from negocio.servicios import ReglaDeNegocioError, StockInsuficiente
 
 from .templatetags.formato import pesos
 from .forms import (
-    ClienteForm, ClienteNuevoForm, ClienteOrdenForm, DevolucionForm, ElegirCliente, EntregaForm, EquipoForm, LineaProductoForm,
+    ClienteForm, ClienteNuevoForm, ClienteOrdenForm, DevolucionForm, ElegirCliente, EntregaFiadaForm, EntregaForm, EquipoForm, LineaProductoForm,
     LineaReparacionForm, MetodoForm, PagoForm, PagosVentaFormSet, ProductosFormSet,
     ProductoForm, ProductosVentaFormSet, ReparacionesFormSet, StockForm, TelefonoForm, clientes,
 )
@@ -397,6 +397,7 @@ def orden_detalle(request, numero):
                             PagoForm(instance=pago, prefix=f"editar-{pago.pk}"))
     return render(request, "web/ordenes/detalle.html", {
         "envio": uuid4(),
+        "pagos_orden": orden.venta.pagos_cliente if orden.cerrada else orden.pagos.all(),
         "liberar": orden.por_liberar if not orden.cerrada else 0,
         "reserva": orden.monto_retenido,
         "orden": orden, "estados_equipo": EQUIPO_ORDEN_ESTADO_CHOICES, **f,
@@ -430,29 +431,44 @@ def orden_entregar(request, numero):
     if orden.cerrada:
         messages.info(request, f"La orden #{orden.id} ya se entregó.")
         return redirect("web:orden_detalle", numero=orden.id)
-    form = EntregaForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    fiado = request.POST.get("accion") == "fiado"
+    form = EntregaForm(request.POST if request.method == "POST" and not fiado else None)
+    form_fiado = EntregaFiadaForm(request.POST if fiado else None, initial={"saldo_confirmado": orden.monto_adeudado})
+    if request.method == "POST" and (form_fiado if fiado else form).is_valid():
         try:
-            venta = servicios.entregar_orden(
-                orden, form.cleaned_data["metodo_pago"], form.cleaned_data["recargo_porcentaje"])
+            if fiado:
+                venta = servicios.entregar_orden(orden, fiado=True, **form_fiado.cleaned_data)
+            else:
+                venta = servicios.entregar_orden(
+                    orden, form.cleaned_data["metodo_pago"], form.cleaned_data["recargo_porcentaje"])
         except (ValidationError, ReglaDeNegocioError) as error:
             _avisar_error(request, error)
         else:
-            if venta.total:
+            if venta.fiada:
+                messages.success(request, f"Orden #{orden.id} entregada. Quedan {pesos(venta.monto_adeudado)} en «Me deben».")
+            elif venta.total:
                 messages.success(request, f"Orden #{orden.id} entregada. Venta #{venta.id} registrada.")
             else:
                 messages.success(request, f"Orden #{orden.id} cerrada: se le devolvió el equipo al cliente, sin cargo.")
             return redirect("web:orden_detalle", numero=orden.id)
-    return render(request, "web/ordenes/entregar.html", {"orden": _orden_para_mostrar(numero), "form": form})
+    orden_actual = _orden_para_mostrar(numero)
+    if fiado and form_fiado.is_valid():
+        form_fiado = EntregaFiadaForm(initial={"saldo_confirmado": orden_actual.monto_adeudado})
+    return render(request, "web/ordenes/entregar.html", {
+        "orden": orden_actual, "form": form, "form_fiado": form_fiado,
+    })
 
 
 # ---------- 7.4 Venta rápida ----------
 
 def _formularios_venta(datos=None):
     cliente = ElegirCliente(queryset=clientes(), required=False, empty_label="Sin cliente")
+    pagos = PagosVentaFormSet(datos, prefix="pago")
+    if datos and datos.get("fiado") == "1":
+        pagos.min_num = 0
     return {
         "productos": ProductosVentaFormSet(datos, prefix="prod"),
-        "pagos": PagosVentaFormSet(datos, prefix="pago"),
+        "pagos": pagos,
         "cliente_campo": cliente,
     }
 
@@ -481,6 +497,7 @@ def _cliente_venta(request, campo):
 @login_required
 def venta_rapida(request):
     f = _formularios_venta(request.POST if request.method == "POST" else None)
+    fiado = request.POST.get("fiado") == "1"
     cliente_elegido = None
     if request.method == "POST":
         cliente_elegido = _cliente_venta(request, f["cliente_campo"])
@@ -489,16 +506,18 @@ def venta_rapida(request):
             try:
                 total = _total_lineas(f["productos"])
                 pagos = _pagos_de_venta(f["pagos"], total)
-                if pagos:
-                    pagos[0].envio = request.POST.get("envio") or None
-                venta = servicios.vender_directo(lineas, pagos, cliente=cliente_elegido)
+                venta = servicios.vender_directo(lineas, pagos, cliente=cliente_elegido,
+                                                fiado=fiado, envio=request.POST.get("envio") or None)
             except (ValidationError, ReglaDeNegocioError) as error:
                 _avisar_error(request, error)
             else:
-                messages.success(request, f"Venta #{venta.id} registrada. Está en el Registro de ventas.")
+                if venta.fiada:
+                    messages.success(request, f"Venta #{venta.id} registrada. Quedan {pesos(venta.monto_adeudado)} en «Me deben».")
+                else:
+                    messages.success(request, f"Venta #{venta.id} registrada. Está en el Registro de ventas.")
                 return redirect("web:venta_rapida")
     return render(request, "web/ventas/rapida.html", {
-        **f, "envio": uuid4(), "oc": _opciones_cliente("cliente", elegido=cliente_elegido.pk if cliente_elegido else None),
+        **f, "fiado": fiado, "envio": uuid4(), "oc": _opciones_cliente("cliente", elegido=cliente_elegido.pk if cliente_elegido else None),
     })
 
 
@@ -521,9 +540,10 @@ def venta_rapida_resumen(request):
             recargos.append({"metodo": p["metodo_pago"].nombre, "porcentaje": porcentaje, "monto": recargo})
     asignado = total if len(sin_monto) == 1 and total > escrito else escrito
     total_recargos = sum((r["monto"] for r in recargos), 0)
+    fiado = request.POST.get("fiado") == "1"
     return render(request, "web/parciales/resumen_venta.html", {
         "total": total, "asignado": asignado, "falta": total - asignado, "varios_sin_monto": len(sin_monto) > 1,
-        "recargos": recargos, "paga": total + total_recargos,
+        "recargos": recargos, "paga": (asignado if fiado else total) + total_recargos, "fiado": fiado,
     })
 
 
@@ -760,12 +780,13 @@ def ventas(request):
 
 def _cobro_de(venta):
     """Con qué se cobró una venta y cuánto entró con recargo (en una orden: sus pagos menos lo devuelto)."""
-    orden = venta.orden_trabajo if venta.orden_trabajo_id else None
-    pagos = list(orden.pagos.all() if orden else venta.pagos.all())
-    devuelto = sum((d.monto for d in orden.devoluciones.all() if d.devuelta), 0) if orden else 0
+    pagos = venta.pagos_cliente
+    devuelto = venta.monto_devuelto
     metodos = list(dict.fromkeys(p.metodo_pago.nombre for p in pagos))
     cobrado = sum((p.total_cobrado for p in pagos), 0) - devuelto
-    return {"metodos": metodos, "cobrado": cobrado, "con_recargo": cobrado != venta.total}
+    base = sum((p.monto for p in pagos), 0) - devuelto
+    return {"metodos": metodos, "cobrado": cobrado, "con_recargo": cobrado != base,
+            "pendiente": venta.total - base if venta.fiada else 0}
 
 
 def _cobros_del_periodo(ventas):
@@ -799,10 +820,12 @@ def venta_detalle(request, numero):
         messages.success(request, f"Se anuló la venta #{numero}.")
         return redirect("web:ventas")
     orden = _orden_para_mostrar(venta.orden_trabajo_id) if venta.orden_trabajo_id else None
-    pagos = orden.pagos.all() if orden else venta.pagos.all()
+    if orden:
+        venta.orden_trabajo = orden
+    pagos = venta.pagos_cliente
     return render(request, "web/ventas/detalle.html", {
         "venta": venta, "orden": orden, "pagos": pagos,
-        "total_cobrado": sum((p.total_cobrado for p in pagos), 0),
+        "total_cobrado": sum((p.total_cobrado for p in pagos), 0) - venta.monto_devuelto,
     })
 
 

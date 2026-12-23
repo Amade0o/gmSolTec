@@ -1,7 +1,7 @@
 # GMSol — Etapa 4: caja, stock y fiados (v1)
 
 > **Uso:** documento de diseño para cargar como contexto. Complementa a [0_Plan.md](../MODULOS/0_Plan.md), al [diagrama de clases v6](../MODULOS/diagrama-clases-modulos-1-a-3-v6.md), a [notas_respecto_a_pagos.txt](../NOTAS_PERSONALES/notas_respecto_a_pagos.txt) y a [etapa-7-interfaz.md](etapa-7-interfaz.md).
-> **Estado** · Pasos 4.0 a 4.4 implementados. Sigue fiados (4.5). Queda abierta la §3.3.
+> **Estado** · Pasos 4.0 a 4.5 implementados. Siguen controles automáticos (4.6). Queda abierta la §3.3.
 > **Leyenda:** ✅ decidido por el desarrollador · 💡 propuesta (falta confirmar) · ❓ pregunta abierta
 
 ---
@@ -42,7 +42,7 @@
 | **Digital** | Banco + Mercado Pago + Naranja X, todo junto (✅) | Grande. Con una sección "Más detalle" (§3.3) |
 | **Señas** ✅ | Plata de órdenes abiertas que el dueño **no usa** (la aparta con el papelito) | Más chica y de otro color. Dividida en "en efectivo" y "en digital" |
 | **A cobrar** ⏭️ | GoCuotas y tarjeta diferida: ya se vendió, todavía no entró | Chica, con la fecha en que debería entrar. **Después de la beta** (§8) |
-| *Me deben* (no es caja) | Fiados: ventas y órdenes entregadas con saldo pendiente | Una lista, no un saldo: esa plata no está en ningún lado |
+| **Me deben** | Fiados ya entregados y saldos de órdenes sin entregar | Dos listas con totales separados. El saldo pendiente todavía está por cobrar |
 
 ### 3.1 Lo retenido (señas) ✅
 
@@ -187,6 +187,7 @@ Sumar pesos de meses distintos da un número engañoso. Propuesta:
 | **Fiado en venta rápida** ✅ | Se puede guardar con saldo pendiente si hay **cliente** elegido. Aparece en "Me deben" |
 | **Fiado en una orden** ✅ | "Entregar debiendo": la orden se cierra con saldo pendiente, con confirmación explícita (*"Juan Pérez se lleva el equipo debiendo $8.000"*) |
 | **Cobrar un fiado** ✅ | Desde "Me deben" o desde la ficha del cliente: "Cobrar $X a Juan Pérez" → entra a Efectivo o Digital |
+| **Orden sin entregar con saldo** ✅ | Se muestra aparte en «Me deben». Se puede registrar un pago parcial o total sin entregar el equipo. El pago queda en Señas hasta que se entregue |
 | **GoCuotas / tarjeta diferida** ⏭️ después de la beta | El método de pago tiene "acredita en N días". El pago va a **A cobrar** con su fecha. El día que llega, el programa pregunta "¿Ya entró?" y lo pasa a Digital |
 
 ⏭️ GoCuotas queda para después (21/11/2026). Pendiente para entonces: ¿acredita el mismo monto o descuenta una comisión? Mientras tanto, una venta con GoCuotas se registra como hoy.
@@ -235,7 +236,7 @@ Cada `__init__.py` vuelve a exportar todo, así el resto del código sigue escri
 | 4.2 ✅ | Conectar el dinero existente: pagos → Señas, entregar → pase, devoluciones, venta rápida, corregir y anular | Hacer una orden completa y verla en la caja |
 | 4.3 ✅ | Aportes, salidas, pagos de mercadería, pases entre cajas y revisión por conteo | Registrar movimientos desde Caja |
 | 4.4 ✅ | Stock: movimientos, "No lleva stock", bloqueo, "Corregir el stock" | Columna "Hay" y el bloqueo al vender |
-| 4.5 | Fiados (en venta rápida y en órdenes) | Vender fiado, entregar debiendo y cobrarlo después |
+| 4.5 ✅ | Fiados en venta rápida y órdenes. «Me deben» separa los saldos de órdenes sin entregar | Vender fiado, entregar debiendo y cobrar desde ambas listas |
 | 4.6 | Controles automáticos y preguntas de vez en cuando | La pantalla "Revisar que todo esté bien" |
 | 4.7 | Pulir las pantallas (textos de ayuda, colores, celular) | Demo con el dueño |
 
@@ -287,6 +288,13 @@ Prueba corta con datos ficticios · Crear una orden de $1.000 con $400 de seña 
 - Los productos empiezan con control y cero unidades. Los datos de prueba crean stock ficticio para los productos nuevos que agrega el comando de ejemplo. El dueño carga el catálogo y las unidades reales de su negocio.
 - La venta rápida descuenta unidades al guardar. La orden las aparta al agregar la línea y las devuelve si se quita o se anula la orden. Entregar una orden con unidades apartadas conserva el saldo de stock. Las líneas anteriores sin apartado se verifican al entregar.
 - Una entrada de mercadería de stock conserva la Caja. Los costos se copian al vender o entregar. Las ventas históricas previas conservan su costo sin informar.
+
+### 11.5 Fiados y órdenes pendientes (4.5)
+
+- **Venta rápida** conserva el flujo habitual. «Vender fiado» permite dejar saldo si se elige un cliente. Si hubo un pago parcial, se escribe el importe cobrado. Si todavía no pagó, se deja el método vacío.
+- **Entregar debiendo** confirma el saldo actual. Se liberan las señas de esa orden y se guarda una venta fiada por el total. Si el cliente paga una parte justo antes de entregar, se registra desde la orden y después se confirma la entrega del saldo restante.
+- **Me deben** muestra por separado fiados ya entregados y órdenes todavía en el local. Cobrar un fiado suma a Efectivo o Digital. Registrar un pago de una orden sin entregar suma a Señas. Ambos permiten cobrar una parte.
+- El pendiente se calcula sobre el importe base. Los recargos se registran aparte. Los cobros duplicados, los importes por encima del saldo y las entregas con devoluciones pendientes se rechazan. Si se anotó mal un cobro de fiado, se puede anular desde su movimiento de Caja.
 
 ## 12. Datos de ejemplo (para desarrollo)
 

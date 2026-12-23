@@ -54,6 +54,19 @@
 <button class="btn pri ancho" type="submit">Entregar al cliente y cerrar la orden</button>
 {% endif %}
 </form>
+{% if orden.monto_adeudado > 0 %}
+<details{% if form_fiado.is_bound %} open{% endif %}>
+<summary>Entregar debiendo</summary>
+<p class="ayuda">{{ orden.cliente }} se lleva el equipo y queda debiendo <b>{{ orden.monto_adeudado|pesos }}</b>. El saldo pasa a «Me deben».</p>
+<p class="ayuda">Si paga una parte ahora, <a href="{% url 'web:orden_detalle' orden.id %}#t-pagos">registrá ese pago</a> antes de entregar.</p>
+<form method="post">{% csrf_token %}
+<input type="hidden" name="accion" value="fiado">
+{{ form_fiado.saldo_confirmado }}
+{% if form_fiado.saldo_confirmado.errors %}<p class="error" role="alert">Volvé a abrir la entrega para confirmar el saldo actualizado.</p>{% endif %}
+<button class="btn ancho" type="submit" data-confirmar="¿Entregar la orden #{{ orden.id }}? {{ orden.cliente }} queda debiendo {{ orden.monto_adeudado|pesos }}." data-confirmar-si="Sí, entregar debiendo">Confirmar entrega debiendo</button>
+</form>
+</details>
+{% endif %}
 {% endif %}{% endwith %}
 </section>
 </aside>

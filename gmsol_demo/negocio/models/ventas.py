@@ -192,6 +192,33 @@ class Venta(Anulable):
     total = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     cliente = models.ForeignKey(Cliente, on_delete= models.PROTECT, null = True, blank = True, related_name = "ventas_cliente")
     orden_trabajo = models.OneToOneField(OrdenTrabajo, on_delete= models.PROTECT, null=True, blank=True, related_name = "venta")
+    fiada = models.BooleanField(default=False, editable=False)
+    envio = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(fiada=False) | models.Q(cliente__isnull=False),
+                                   name="venta_fiada_con_cliente"),
+        ]
+
+    @property
+    def pagos_cliente(self):
+        pagos = list(self.pagos.all())
+        if self.orden_trabajo_id:
+            pagos.extend(self.orden_trabajo.pagos.all())
+        return sorted(pagos, key=lambda pago: (pago.fecha, pago.pk))
+
+    @property
+    def monto_devuelto(self):
+        return self.orden_trabajo.monto_devuelto if self.orden_trabajo_id else Decimal("0.00")
+
+    @property
+    def monto_pagado(self):
+        return sum((pago.monto for pago in self.pagos_cliente), Decimal("0.00")) - self.monto_devuelto
+
+    @property
+    def monto_adeudado(self):
+        return self.total - self.monto_pagado
 
     def __str__(self):
         return f"Venta #{self.id} | Fecha: {self.fecha} | Total: ${self.total}"

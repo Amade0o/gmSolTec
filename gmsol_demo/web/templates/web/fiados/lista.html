@@ -1,0 +1,51 @@
+{% extends "web/base.html" %}
+{% load formato %}
+{% block titulo %}Me deben{% endblock %}
+{% block contenido %}
+<div class="head">
+<h1>Me deben{% if cliente %} <span class="sub">{{ cliente }}</span>{% endif %}</h1>
+{% if cliente %}
+<a class="enlace" href="{% url 'web:me_deben' %}">Ver todos los clientes</a>
+{% else %}
+<search><form method="get" class="filtros">
+<input type="search" class="entrada" name="q" value="{{ q }}" placeholder="Nombre o teléfono" aria-label="Buscar cliente">
+<button class="btn" type="submit">Buscar</button>
+{% if q %}<a class="enlace" href="{% url 'web:me_deben' %}">Limpiar</a>{% endif %}
+</form></search>
+{% endif %}
+</div>
+
+<section class="panel">
+<div class="head"><h2 id="t-fiados">Ya entregado · Fiados</h2><b>{{ total_fiados|pesos }} pendientes</b></div>
+{% if fiados %}
+<div class="tabla-tarjetas"><table aria-labelledby="t-fiados">
+<thead><tr><th scope="col">Cliente</th><th scope="col">Origen</th><th scope="col">Fecha</th><th scope="col" class="der">Pendiente</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
+<tbody>{% for venta, saldo in fiados %}
+<tr>
+<td class="cli" data-label="Cliente">{{ venta.cliente }}</td>
+<td data-label="Origen"><a class="enlace" href="{% url 'web:venta_detalle' venta.pk %}">{% if venta.orden_trabajo_id %}Orden #{{ venta.orden_trabajo_id }} entregada{% else %}Venta rápida #{{ venta.pk }}{% endif %}</a></td>
+<td class="sec" data-label="Fecha">{{ venta.fecha|date:"j M Y" }}</td>
+<td class="der" data-label="Pendiente"><b>{{ saldo|pesos }}</b></td>
+<td class="der"><a class="enlace" href="{% url 'web:fiado_cobrar' venta.pk %}">Cobrar<span class="oculto"> a {{ venta.cliente }} por la venta #{{ venta.pk }}</span></a></td>
+</tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p class="vacio">No hay fiados pendientes{% if q %} para esta búsqueda{% endif %}.</p>{% endif %}
+</section>
+
+<section class="panel">
+<div class="head"><h2 id="t-sin-entregar">Órdenes sin entregar</h2><b>{{ total_ordenes|pesos }} pendientes</b></div>
+{% if pendientes %}
+<div class="tabla-tarjetas"><table aria-labelledby="t-sin-entregar">
+<thead><tr><th scope="col">Cliente</th><th scope="col">Orden</th><th scope="col">Estado</th><th scope="col" class="der">Pendiente</th><th scope="col"><span class="oculto">Acción</span></th></tr></thead>
+<tbody>{% for orden, saldo in pendientes %}
+<tr>
+<td class="cli" data-label="Cliente">{{ orden.cliente }}</td>
+<td data-label="Orden"><a class="enlace" href="{% url 'web:orden_detalle' orden.pk %}">Orden #{{ orden.pk }}</a></td>
+<td class="sec" data-label="Estado">{{ orden|estado_texto }}</td>
+<td class="der" data-label="Pendiente"><b>{{ saldo|pesos }}</b></td>
+<td class="der">{% if orden.monto_a_devolver %}<a class="enlace" href="{% url 'web:orden_detalle' orden.pk %}">Revisar devolución</a>{% else %}<a class="enlace" href="{% url 'web:orden_pendiente_cobrar' orden.pk %}">Registrar pago<span class="oculto"> de la orden #{{ orden.pk }}</span></a>{% endif %}</td>
+</tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p class="vacio">No hay órdenes sin entregar con saldo pendiente{% if q %} para esta búsqueda{% endif %}.</p>{% endif %}
+</section>
+{% endblock %}

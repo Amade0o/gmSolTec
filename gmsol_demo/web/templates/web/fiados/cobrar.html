@@ -1,0 +1,30 @@
+{% extends "web/base.html" %}
+{% load formato %}
+{% block titulo %}{% if entregado %}Cobrar fiado{% else %}Registrar pago{% endif %}{% endblock %}
+{% block contenido %}
+<div class="head">
+<h1>{% if entregado %}Cobrar fiado{% else %}Registrar pago{% endif %} <span class="sub">{{ operacion.cliente }}</span></h1>
+<a class="enlace" href="{% url 'web:me_deben' %}">Volver a Me deben</a>
+</div>
+<section class="panel">
+{% if entregado %}
+<h2><a class="enlace" href="{% url 'web:venta_detalle' operacion.pk %}">Venta #{{ operacion.pk }}</a></h2>
+<p class="ayuda">El cobro se suma al saldo disponible de Caja.</p>
+{% else %}
+<h2><a class="enlace" href="{% url 'web:orden_detalle' operacion.pk %}">Orden #{{ operacion.pk }}</a></h2>
+<p class="ayuda">El pago queda en Señas. La orden sigue abierta.</p>
+{% endif %}
+<p class="saldo-caja {% if pendiente > 0 %}debe{% else %}ok{% endif %}">{% if pendiente > 0 %}Pendiente {{ pendiente|pesos }}{% else %}Sin saldo pendiente{% endif %}</p>
+{% if pendiente > 0 %}
+<form method="post" class="fila-campos" novalidate>{% csrf_token %}
+{{ form.envio }}
+{% for error in form.envio.errors %}<p class="error" role="alert">Volvé a abrir el formulario antes de cobrar.</p>{% endfor %}
+{% include "web/parciales/errores_form.html" %}
+{% include "web/parciales/campo.html" with campo=form.monto %}
+{% include "web/parciales/campo.html" with campo=form.metodo_pago %}
+{% include "web/parciales/campo.html" with campo=form.recargo_porcentaje %}
+<button class="btn pri" type="submit" data-confirmar="¿Registrar {monto} con {metodo_pago} para {{ operacion.cliente }}?" data-confirmar-si="Sí, registrar cobro">Guardar cobro</button>
+</form>
+{% endif %}
+</section>
+{% endblock %}

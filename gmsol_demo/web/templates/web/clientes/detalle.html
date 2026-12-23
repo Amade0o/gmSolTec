@@ -6,7 +6,10 @@
 {% url 'web:clientes' as u_clientes %}{% include "web/parciales/migas.html" with a1=u_clientes t1="Clientes" actual=cliente.nombre %}
 <div class="head">
 <h1>{{ cliente.nombre }}</h1>
+<div class="acts">
+<a class="btn" href="{% url 'web:me_deben' %}?cliente={{ cliente.pk }}">Ver saldos pendientes</a>
 <a class="btn pri" href="{% url 'web:orden_nueva' %}?cliente={{ cliente.id }}">Nueva orden</a>
+</div>
 </div>
 
 <div class="cols">
@@ -73,7 +76,7 @@
 <td class="sec" data-label="Recibida">{{ o.fecha_recepcion|date:"j M Y" }}</td>
 <td data-label="Equipo">{{ o|equipos_texto }}</td>
 <td data-label="Estado">{% include "web/parciales/pista.html" %}</td>
-<td class="der{% if o.monto_adeudado < 0 and not o.cerrada %} afavor{% endif %}" data-label="Saldo">{% if o.cerrada %}<a class="sec" href="{% url 'web:venta_detalle' o.venta.id %}">Venta #{{ o.venta.id }}</a>{% else %}{{ o|saldo }}{% endif %}</td>
+<td class="der{% if not o.cerrada and o.monto_adeudado < 0 %} afavor{% endif %}" data-label="Saldo">{% if o.cerrada %}<a class="sec" href="{% url 'web:venta_detalle' o.venta.id %}">Venta #{{ o.venta.id }}</a>{% else %}{{ o|saldo }}{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>

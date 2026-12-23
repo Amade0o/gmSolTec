@@ -36,6 +36,8 @@
 <section class="panel resumen">
 <h2>Resumen</h2>
 <div id="resumen" aria-live="polite"></div>
+<p><label><input type="checkbox" name="fiado" value="1"{% if fiado %} checked{% endif %}> Vender fiado</label></p>
+<p class="ayuda">Si queda un saldo, elegí el cliente. Para un pago parcial, ingresá el importe que cobrás hoy.</p>
 <button class="btn pri ancho" type="submit">Registrar venta</button>
 </section>
 </aside>

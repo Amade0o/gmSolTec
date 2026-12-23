@@ -15,7 +15,7 @@ from .stock import apartar_producto, reintegrar_producto
 
 
 @transaction.atomic
-def cerrar_orden(orden):
+def cerrar_orden(orden, *, fiado=False):
     orden.refresh_from_db()
     if orden.anulado:
         raise ReglaDeNegocioError("La orden ya está anulada.")
@@ -30,15 +30,15 @@ def cerrar_orden(orden):
     # Si hay una devolución registrada sin hacer, después de cerrar ya no se podría marcar devuelta
     if orden.monto_a_devolver > 0:
         raise ReglaDeNegocioError("Hay dinero para devolver: marcá la devolución como hecha antes de cerrar.")
-    # El saldo tiene que ser exactamente 0: ni deuda ni pago de más
-    if orden.monto_adeudado != 0:
+    saldo = orden.monto_adeudado
+    if saldo < 0 or (saldo > 0 and not fiado):
         raise ReglaDeNegocioError("El saldo de la orden debe ser 0 (hay deuda o se pagó de más).")
     for linea in orden.lineas_producto.select_related("producto"):
         apartar_producto(linea)
         linea.precio_costo_unitario = linea.producto.precio_compra
         linea.save(update_fields=["precio_costo_unitario"])
     venta = Venta.objects.create(
-        orden_trabajo=orden, cliente=orden.cliente, total=orden.total)
+        orden_trabajo=orden, cliente=orden.cliente, total=orden.total, fiada=saldo > 0)
     entregar_senas(orden, venta)
     return venta
 
@@ -120,16 +120,18 @@ def cambiar_estado_equipo(equipo, estado):
     return equipo
 
 @transaction.atomic
-def entregar_orden(orden, metodo=None, recargo_porcentaje=None):
+def entregar_orden(orden, metodo=None, recargo_porcentaje=None, *, fiado=False, saldo_confirmado=None):
     """Retiro del equipo: si debe algo, cobra el saldo con 'metodo' y cierra la orden con su Venta.
     Si algo falla (por ejemplo, la orden no está lista), no se guarda ni el pago."""
     orden.refresh_from_db()
     exigir_orden_abierta(orden)
-    if orden.monto_adeudado > 0:
+    if fiado and saldo_confirmado is not None and orden.monto_adeudado != saldo_confirmado:
+        raise ReglaDeNegocioError("El saldo cambió. Revisá cuánto queda pendiente antes de entregar.")
+    if orden.monto_adeudado > 0 and not fiado:
         if metodo is None:
             raise ReglaDeNegocioError("Elegí con qué método paga el saldo.")
         agregar_pago(orden, metodo, orden.monto_adeudado, recargo_porcentaje, al_entregar=True)
-    return cerrar_orden(orden)
+    return cerrar_orden(orden, fiado=fiado)
 
 def quitar_equipo(equipo):
     orden = equipo.orden_trabajo

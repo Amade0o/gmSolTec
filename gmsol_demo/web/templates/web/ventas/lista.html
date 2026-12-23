@@ -40,12 +40,12 @@ y cuánto entró con recargo. Arriba, los totales del período por cuenta (efect
 <td data-label="Qué se vendió">{{ v|venta_texto }}</td>
 <td data-label="Cobrado con">{{ v.cobro.metodos|join:", "|default:"—" }}</td>
 <td class="der" data-label="Total"><b>{{ v.total|pesos }}</b></td>
-<td class="der{% if not v.cobro.con_recargo %} sec{% endif %}" data-label="Cobrado">{{ v.cobro.cobrado|pesos }}</td>
+<td class="der{% if not v.cobro.con_recargo %} sec{% endif %}" data-label="Cobrado">{{ v.cobro.cobrado|pesos }}{% if v.cobro.pendiente > 0 %}<br><small>Pendiente {{ v.cobro.pendiente|pesos }}</small>{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody></table></div>
 {% include "web/parciales/paginas.html" %}
-<p class="ayuda">«Cobrado» incluye el recargo de la tarjeta. En las entregas de órdenes incluye la seña y descuenta lo devuelto.</p>
+<p class="ayuda">El filtro usa la fecha de venta. «Cobrado» incluye los pagos posteriores de esas ventas, con recargos y menos devoluciones. Para ver cuándo entró la plata, consultá Caja.</p>
 {% else %}
 <p class="vacio">No hay ventas{% if q %} que coincidan con “{{ q }}”{% endif %} en este período.</p>
 {% endif %}

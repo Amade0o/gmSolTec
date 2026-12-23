@@ -364,13 +364,13 @@ class VentaAdmin(admin.ModelAdmin):
     actions = None                          # sin borrado masivo
 
     def has_change_permission(self, request, obj=None):
-        if obj is not None and obj.orden_trabajo_id:
-            return False        # la venta de una orden no se modifica: solo lectura
+        if obj is not None and (obj.orden_trabajo_id or obj.fiada):
+            return False        # Las entregas y los fiados se gestionan desde la web.
         return super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and obj.orden_trabajo_id:
-            return False        # la venta de una orden no se borra
+        if obj is not None and (obj.orden_trabajo_id or obj.fiada):
+            return False
         return super().has_delete_permission(request, obj)
 
 

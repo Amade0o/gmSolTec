@@ -302,6 +302,16 @@ class PagoVentaForm(forms.Form):
 PagosVentaFormSet = forms.formset_factory(PagoVentaForm, extra=0, min_num=1, validate_min=True)
 
 
+class CobroPendienteForm(PagoVentaForm):
+    monto = forms.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"), label="Monto a cobrar")
+    envio = forms.UUIDField(widget=forms.HiddenInput)
+
+
+class EntregaFiadaForm(forms.Form):
+    saldo_confirmado = forms.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"),
+                                          widget=forms.HiddenInput)
+
+
 class EntregaForm(forms.Form):
     """Cobro del saldo al entregar el equipo."""
     metodo_pago = ElegirMetodo(queryset=metodos_activos(), required=False, label="Método",

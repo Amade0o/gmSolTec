@@ -165,10 +165,11 @@ def caja(request):
 
 @login_required
 def movimiento_detalle(request, numero):
-    movimiento = get_object_or_404(MovimientoCaja, pk=numero)
+    movimiento = get_object_or_404(MovimientoCaja.objects.select_related("venta", "pago"), pk=numero)
     contraparte = movimiento.contraparte_pase
+    es_pago_fiado = bool(movimiento.venta_id and movimiento.venta.fiada and movimiento.pago_id)
     se_puede_editar = not movimiento.anulado and (movimiento.tipo in TIPOS_MANUALES or contraparte is not None)
-    se_puede_anular = se_puede_editar or (movimiento.tipo == "ajuste" and not movimiento.anulado)
+    se_puede_anular = se_puede_editar or (not movimiento.anulado and (movimiento.tipo == "ajuste" or es_pago_fiado))
     form_corregir = CorregirMovimientoForm(tipo=movimiento.tipo,
                                           initial={"monto": movimiento.monto_absoluto, "nota": movimiento.nota})
     form_anular = AnularMovimientoForm()
@@ -191,7 +192,11 @@ def movimiento_detalle(request, numero):
             form_anular = AnularMovimientoForm(request.POST)
             if form_anular.is_valid():
                 try:
-                    servicios.anular_movimiento(movimiento, form_anular.cleaned_data["motivo"])
+                    motivo = form_anular.cleaned_data["motivo"]
+                    if es_pago_fiado:
+                        servicios.anular_cobro_de_fiado(movimiento.pago, motivo)
+                    else:
+                        servicios.anular_movimiento(movimiento, motivo)
                 except (ValidationError, ReglaDeNegocioError) as error:
                     _avisar_error(request, error)
                 else:
@@ -203,6 +208,7 @@ def movimiento_detalle(request, numero):
         "se_puede_editar": se_puede_editar,
         "se_puede_anular": se_puede_anular,
         "contraparte": contraparte,
+        "es_pago_fiado": es_pago_fiado,
         "form_corregir": form_corregir,
         "form_anular": form_anular,
         "cambios": movimiento.cambios.all(),
@@ -217,7 +223,7 @@ CANTIDAD_HISTORIAL = 300
 def historial(request):
     area = request.GET.get("area", "")
     periodo = request.GET.get("periodo", "semana")
-    cambios = Cambio.objects.select_related("movimiento_caja")
+    cambios = Cambio.objects.select_related("movimiento_caja__venta")
     if area in dict(AREA_CHOICES):
         cambios = cambios.filter(area=area)
     else:

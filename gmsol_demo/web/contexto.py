@@ -10,6 +10,7 @@ _TRABAJO = [
     ("ventas", "web:ventas", "Registro de ventas", "i-ventas", {"ventas", "venta_detalle", "venta_rapida"}),
     ("devoluciones", "web:devoluciones", "Devoluciones", "i-devol", {"devoluciones"}),
     ("caja", "web:caja", "Caja", "i-caja", {"caja", "movimiento_caja"}),
+    ("deudas", "web:me_deben", "Me deben", "i-arca", {"me_deben", "fiado_cobrar", "orden_pendiente_cobrar"}),
 ]
 _REGISTROS = [
     ("clientes", "web:clientes", "Clientes", "i-clientes", {"clientes", "cliente_detalle", "cliente_nuevo"}),

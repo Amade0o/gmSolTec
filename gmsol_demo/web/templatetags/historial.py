@@ -22,6 +22,8 @@ def tipo_de_cambio(cambio):
     if cambio.movimiento_caja_id:
         movimiento = cambio.movimiento_caja
         if movimiento.tipo == "cobro" and movimiento.venta_id:
+            if movimiento.venta.fiada:
+                return "i-caja", "Pago de fiado"
             return "i-ventas", "Venta"
         return TIPOS_CAJA.get(movimiento.tipo, ("i-caja", "Caja"))
     if cambio.area == "stock":

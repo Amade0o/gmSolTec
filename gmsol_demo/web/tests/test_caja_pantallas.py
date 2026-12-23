@@ -37,12 +37,16 @@ class AportesRetirosTests(BaseCaja):
 
     def test_desde_caja_se_puede_ingresar_y_retirar_por_los_dos_medios(self):
         url = reverse("web:caja")
+        caja_inicial = self.client.get(url)
+        self.assertContains(caja_inicial, 'id="saldos-caja"')
         for tipo, titulo, monto in (("aporte", "Ingresar dinero", "100.01"),
                                     ("retiro", "Retirar dinero", "30.02")):
+            self.assertContains(caja_inicial, f'href="{url}?movimiento={tipo}"')
             for caja in ("efectivo", "digital"):
                 with self.subTest(tipo=tipo, caja=caja):
                     formulario = self.client.get(url, {"movimiento": tipo})
                     self.assertContains(formulario, titulo)
+                    self.assertContains(formulario, f'action="{url}"')
                     envio = formulario.context["form_movimiento"]["envio"].value()
                     self.assertRedirects(self.enviar(tipo, caja, monto, envio=envio), url)
                     movimiento = MovimientoCaja.objects.get(envio=envio)

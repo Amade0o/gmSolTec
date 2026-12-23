@@ -5,9 +5,17 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 {% block titulo %}Caja{% endblock %}
 {% block contenido %}
 <div class="fecha">{% now "l j \d\e F" %}</div>
-<div class="head"><h1>Caja <span class="sub">Cuánta plata hay y por dónde entró o salió</span></h1></div>
+<div class="head">
+<h1>Caja <span class="sub">Cuánta plata hay y por dónde entró o salió</span></h1>
+{% if not form_movimiento %}
+<div class="acts">
+<a class="btn pri" href="{% url 'web:caja' %}?movimiento=aporte">Ingresar dinero</a>
+<a class="btn" href="{% url 'web:caja' %}?movimiento=retiro">Retirar dinero</a>
+</div>
+{% endif %}
+</div>
 
-<div class="cajas">
+<div class="cajas" id="saldos-caja">
 <a class="caja-saldo" href="?caja=efectivo"><span class="caja-nombre">Efectivo</span><b>{{ efectivo|pesos }}</b><span class="ayuda">Billetes del local</span></a>
 <a class="caja-saldo" href="?caja=digital"><span class="caja-nombre">Digital</span><b>{{ digital|pesos }}</b><span class="ayuda">Con señas digitales · {{ digital_total|pesos }}</span></a>
 <div class="caja-senas">
@@ -18,15 +26,15 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 </div>
 <p class="ayuda">Cada saldo es la suma de sus movimientos (abajo). Lo anulado se ve tachado y no suma.</p>
 
-<section class="panel" id="movimiento-manual" aria-label="Ingresos y retiros">
 {% if form_movimiento %}
+<section class="panel" aria-label="Ingresos y retiros">
 <h2>{{ titulo_movimiento }}</h2>
 {% if tipo_movimiento == "aporte" %}
 <p class="ayuda">Registrá plata que agregaste al negocio de tu bolsillo.</p>
 {% else %}
 <p class="ayuda">Registrá plata que sacaste del negocio para uso personal.</p>
 {% endif %}
-<form method="post" action="{% url 'web:caja' %}#movimiento-manual" class="fila-campos" novalidate>{% csrf_token %}
+<form method="post" action="{% url 'web:caja' %}" class="fila-campos" novalidate>{% csrf_token %}
 <input type="hidden" name="accion" value="{{ tipo_movimiento }}">
 {{ form_movimiento.envio }}
 {% if form_movimiento.envio.errors %}
@@ -43,11 +51,8 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 {% endif %}
 <a class="enlace" href="{% url 'web:caja' %}">Cancelar</a>
 </form>
-{% else %}
-<a class="btn" href="?movimiento=aporte#movimiento-manual">Ingresar dinero</a>
-<a class="btn" href="?movimiento=retiro#movimiento-manual">Retirar dinero</a>
-{% endif %}
 </section>
+{% endif %}
 
 {% if form_saldo_inicial %}
 <section class="panel">

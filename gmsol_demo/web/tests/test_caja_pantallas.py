@@ -13,6 +13,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -31,7 +32,7 @@ class BaseCaja(TestCase):
 class AportesRetirosTests(BaseCaja):
     def enviar(self, tipo, caja, monto, *, envio=None):
         return self.client.post(reverse("web:caja"), {
-            "accion": tipo, "caja": caja, "monto": monto,
+            "accion": "salida" if tipo == "retiro" else tipo, "motivo": tipo, "caja": caja, "monto": monto,
             "nota": "Prueba de caja", "envio": str(envio or uuid4()),
         })
 
@@ -40,16 +41,18 @@ class AportesRetirosTests(BaseCaja):
         caja_inicial = self.client.get(url)
         self.assertContains(caja_inicial, 'id="saldos-caja"')
         for tipo, titulo, monto in (("aporte", "Ingresar dinero", "100.01"),
-                                    ("retiro", "Retirar dinero", "30.02")):
-            self.assertContains(caja_inicial, f'href="{url}?movimiento={tipo}"')
+                                    ("retiro", "Registrar salida", "30.02")):
+            accion = "salida" if tipo == "retiro" else tipo
+            self.assertContains(caja_inicial, f'href="{url}?movimiento={accion}"')
             for caja in ("efectivo", "digital"):
                 with self.subTest(tipo=tipo, caja=caja):
-                    formulario = self.client.get(url, {"movimiento": tipo})
+                    formulario = self.client.get(url, {"movimiento": accion})
                     self.assertContains(formulario, titulo)
                     self.assertContains(formulario, f'action="{url}"')
                     envio = formulario.context["form_movimiento"]["envio"].value()
                     self.assertRedirects(self.enviar(tipo, caja, monto, envio=envio), url)
                     movimiento = MovimientoCaja.objects.get(envio=envio)
+                    self.assertEqual(movimiento.tipo, tipo)
                     self.assertEqual(movimiento.caja, caja)
                     self.assertEqual(movimiento.monto, D(monto) if tipo == "aporte" else -D(monto))
                     self.assertEqual(movimiento.nota, "Prueba de caja")
@@ -98,9 +101,94 @@ class AportesRetirosTests(BaseCaja):
     def test_falla_del_historial_revierte_aporte(self):
         with mock.patch("negocio.servicios.caja.anotar", side_effect=RuntimeError):
             with self.assertRaises(RuntimeError):
-                servicios.registrar_aporte_o_retiro("aporte", "digital", D("100"))
+                servicios.registrar_movimiento_manual("aporte", "digital", D("100"))
         self.assertFalse(MovimientoCaja.objects.exists())
         self.assertFalse(Cambio.objects.exists())
+
+
+class GastosMercaderiaTests(BaseCaja):
+    def enviar(self, tipo, caja, monto, nota="", envio=None):
+        return self.client.post(reverse("web:caja"), {
+            "accion": "salida" if tipo == "gasto" else tipo, "motivo": tipo, "caja": caja, "monto": monto, "nota": nota,
+            "envio": str(envio or uuid4()),
+        })
+
+    def test_gasto_y_pago_de_mercaderia_restan_de_la_caja_elegida(self):
+        url = reverse("web:caja")
+        servicios.cargar_saldo_inicial("efectivo", D("100"))
+        servicios.cargar_saldo_inicial("digital", D("100"))
+        inicio_caja = self.client.get(url)
+        self.assertContains(inicio_caja, "Registrar salida")
+        self.assertNotContains(inicio_caja, "?movimiento=compra_mercaderia")
+        salida = self.client.get(url, {"movimiento": "salida"})
+        self.assertContains(salida, 'aria-label="Tipo de salida"')
+        self.assertContains(salida, f'href="{url}?movimiento=compra_mercaderia">Pago de mercadería</a>')
+        self.assertContains(salida, "Retiro personal")
+        self.assertContains(salida, "Gasto del negocio")
+        formulario = self.client.get(url, {"movimiento": "compra_mercaderia"})
+        self.assertContains(formulario, f'href="{url}?movimiento=compra_mercaderia" aria-current="page"')
+        self.assertContains(formulario, "Proveedor")
+        self.assertContains(formulario, "¿Registrar un pago de {monto} a {nota} desde {caja}?")
+
+        self.assertRedirects(self.enviar("gasto", "efectivo", "30.01", "Luz"), url)
+        self.assertRedirects(self.enviar("compra_mercaderia", "digital", "50.02", " Mayorista "), url)
+
+        caja = self.client.get(url)
+        self.assertEqual(caja.context["efectivo"], D("69.99"))
+        self.assertEqual(caja.context["digital"], D("49.98"))
+        self.assertContains(caja, "Luz")
+        self.assertEqual(MovimientoCaja.objects.get(tipo="gasto").monto, D("-30.01"))
+        self.assertContains(caja, "Mayorista")
+        compra = MovimientoCaja.objects.get(tipo="compra_mercaderia")
+        self.assertEqual(compra.nota, "Mayorista")
+        self.assertIn("Mayorista", compra.cambios.get().frase)
+
+    def test_pago_de_mercaderia_exige_proveedor_al_registrar_y_al_editar(self):
+        servicios.cargar_saldo_inicial("digital", D("100"))
+        respuesta = self.enviar("compra_mercaderia", "digital", "50", "  ")
+        self.assertIn("nota", respuesta.context["form_movimiento"].errors)
+        with self.assertRaisesMessage(ValidationError, "Escribí a qué proveedor le pagaste."):
+            servicios.registrar_movimiento_manual("compra_mercaderia", "digital", D("50"))
+        self.assertFalse(MovimientoCaja.objects.filter(tipo="compra_mercaderia").exists())
+        self.assertEqual(servicios.saldo_de("digital"), D("100"))
+
+        self.enviar("compra_mercaderia", "digital", "50", "Mayorista")
+        compra = MovimientoCaja.objects.get(tipo="compra_mercaderia")
+        url = reverse("web:movimiento_caja", args=[compra.pk])
+        respuesta = self.client.post(url, {"accion": "corregir", "monto": "40", "nota": ""})
+        self.assertIn("nota", respuesta.context["form_corregir"].errors)
+        self.assertEqual(servicios.saldo_de("digital"), D("50"))
+
+        respuesta = self.client.post(url, {"accion": "corregir", "monto": "40", "nota": "Otro proveedor"})
+        self.assertRedirects(respuesta, url)
+        self.assertEqual(servicios.saldo_de("digital"), D("60"))
+        self.assertTrue(compra.cambios.filter(antes="Mayorista", despues="Otro proveedor").exists())
+        self.assertRedirects(self.client.post(url, {"accion": "anular"}), reverse("web:caja"))
+        self.assertEqual(servicios.saldo_de("digital"), D("100"))
+
+    def test_gasto_y_mercaderia_rechazan_usar_senas_o_exceder_saldo(self):
+        servicios.cargar_saldo_inicial("efectivo", D("10"))
+        servicios.registrar_movimiento("senas_efectivo", "sena", D("50"), "Seña")
+        for tipo in ("gasto", "compra_mercaderia"):
+            with self.subTest(tipo=tipo):
+                respuesta = self.enviar(tipo, "efectivo", "10.01", "Prueba")
+                self.assertContains(respuesta, "quedaría en negativo")
+                respuesta = self.enviar(tipo, "senas_efectivo", "1", "Prueba")
+                self.assertIn("caja", respuesta.context["form_movimiento"].errors)
+        self.assertFalse(MovimientoCaja.objects.filter(tipo__in=("gasto", "compra_mercaderia")).exists())
+        self.assertEqual(servicios.saldo_de("efectivo"), D("10"))
+        self.assertEqual(servicios.saldo_de("senas_efectivo"), D("50"))
+        self.assertEqual(Cambio.objects.count(), 1)
+
+    def test_reenviar_pago_de_mercaderia_no_descuenta_dos_veces(self):
+        servicios.cargar_saldo_inicial("digital", D("100"))
+        envio = uuid4()
+        self.enviar("compra_mercaderia", "digital", "20", "Mayorista", envio)
+        respuesta = self.enviar("compra_mercaderia", "digital", "20", "Mayorista", envio)
+
+        self.assertContains(respuesta, "Este movimiento ya se registró")
+        self.assertEqual(servicios.saldo_de("digital"), D("80"))
+        self.assertEqual(MovimientoCaja.objects.filter(tipo="compra_mercaderia").count(), 1)
 
 
 class PideLoginTests(TestCase):

@@ -1,7 +1,7 @@
 # GMSol — Plan del proyecto (v3)
 
 > **Uso:** hoja de ruta corta para cargar como contexto. Los detalles de cada etapa están en sus propios `.md`.
-> **Estado** · Etapas 1 a 3, pantallas 7.0–7.8 y pasos 4.0–4.2 implementados. **4.3 en curso** con aportes y retiros disponibles. Siguen gastos, compras de mercadería, pases entre cajas y conteo. Fiados entra en la beta. GoCuotas queda para después.
+> **Estado** · Etapas 1 a 3, pantallas 7.0–7.8 y pasos 4.0–4.3 implementados. Caja incluye los movimientos manuales, los pases y la revisión por conteo. Sigue **4.4, stock**. Fiados entra en la beta. GoCuotas queda para después.
 > **Vocabulario:** **Venta** = registro interno que cierra una transacción e impacta stock y caja. **Comprobante ARCA** = documento legal (etapa 8).
 > **Leyenda:** ✅ hecho · 🔄 en curso · ⬜ pendiente · ⏭️ después de la versión final
 
@@ -34,8 +34,8 @@
 | | 11 | Datos iniciales y migración | Su catálogo y precios desde los Excel (script de importación). El stock y los saldos iniciales se cargan a mano el día de la instalación | ⬜ |
 | | 12 | Instalación y backups | Ver la sección 4 | ⬜ |
 | Final | 13 | Ajustes de la beta | Correcciones del uso real | ⬜ |
-| Después | 3b | GoCuotas y tarjeta diferida | Caja "A cobrar" con fecha de acreditación (ver [etapa-4-caja.md](../DISEÑO/etapa-4-caja.md) §8) | ⏭️ |
-| | 5 | Compras y proveedores | Proveedores, cuenta corriente y estadísticas de compras. Lo mínimo (pagar mercadería y que entre al stock) va en la etapa 4 | ⏭️ |
+| Después | 3b | GoCuotas y tarjeta diferida | Analizar cuándo se puede retirar el dinero y cómo mostrarlo en «A cobrar» (ver §3 y [etapa-4-caja.md](../DISEÑO/etapa-4-caja.md) §8) | ⏭️ |
+| | 5 | Compras y proveedores | Fichas, compras, pagos y cuenta corriente. El pago básico de mercadería y la entrada de stock van en la etapa 4. Ver [diseño de Proveedores](../DISEÑO/etapa-5-proveedores.md) | ⏭️ |
 | | 6 | Reglas de negocio | Patrones *State* y *Strategy*. Para la beta alcanza con `negocio/servicios/` | ⏭️ |
 | | 8 | ARCA | Comprobante ARCA, opción de facturar o no cada pago digital. Hasta entonces factura a mano | ⏭️ |
 | | 9 | Estadísticas | Por fechas, marcas, modelos, reparaciones, proveedores y clientes | ⏭️ |
@@ -64,6 +64,15 @@
 | 6 | Stock insuficiente al registrar la venta: ✅ no se vende, con botón "Corregir el stock" | **Etapa 4** |
 | 7 | Reglas de cantidad y precio en la base de datos (hoy son validadores de Django) | Sin fecha |
 | 8 | Margen por categoría | Futuro |
+
+**Pendientes de interfaz y operación**
+
+| Pendiente | Qué debe resolver | Cuándo |
+|---|---|---|
+| Barra izquierda | Mantener estable la barra lateral al desplazarse dentro de una pantalla o cambiar de menú. | Etapa 7 |
+| Sección «Me deben» | Ver por cliente el importe pendiente de ventas y órdenes fiadas, con acceso al origen y al cobro. El dinero entra a Caja cuando se cobra. | Paso 4.5, beta |
+| GoCuotas | Confirmar cómo se cuentan los 45 días mencionados, desde qué fecha, si hay comisiones y cómo distinguir el dinero pendiente, disponible para retirar y ya acreditado. Definir cómo mostrar importe y fecha en «A cobrar». | Análisis pendiente. Implementación después de la versión final |
+| Archivo de pendientes antiguos | Poder apartar de la lista activa los equipos que hace mucho no vienen a retirar y encontrarlos de nuevo sin perder su historial. Definir con el dueño desde qué fecha se mide, el plazo y si se archivan a mano. | Prioridad por definir |
 
 ---
 

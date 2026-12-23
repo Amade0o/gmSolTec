@@ -10,7 +10,7 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 {% if not form_movimiento %}
 <div class="acts">
 <a class="btn pri" href="{% url 'web:caja' %}?movimiento=aporte">Ingresar dinero</a>
-<a class="btn" href="{% url 'web:caja' %}?movimiento=retiro">Retirar dinero</a>
+<a class="btn" href="{% url 'web:caja' %}?movimiento=salida">Registrar salida</a>
 </div>
 {% endif %}
 </div>
@@ -24,16 +24,29 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 <span class="caja-senas-detalle"><a href="?caja=senas_efectivo">En efectivo: {{ senas_efectivo|pesos }}</a> · <a href="?caja=senas_digital">En digital: {{ senas_digital|pesos }}</a></span>
 </div>
 </div>
+<div class="head">
 <p class="ayuda">Cada saldo es la suma de sus movimientos (abajo). Lo anulado se ve tachado y no suma.</p>
+{% if not form_movimiento %}
+<nav class="acts" aria-label="Operaciones de saldo">
+<a class="btn chico" href="{% url 'web:caja' %}?movimiento=pase">Pasar entre cajas</a>
+<a class="btn chico" href="{% url 'web:caja' %}?movimiento=conteo">Revisar saldo</a>
+</nav>
+{% endif %}
+</div>
 
 {% if form_movimiento %}
-<section class="panel" aria-label="Ingresos y retiros">
-<h2>{{ titulo_movimiento }}</h2>
-{% if tipo_movimiento == "aporte" %}
-<p class="ayuda">Registrá plata que agregaste al negocio de tu bolsillo.</p>
-{% else %}
-<p class="ayuda">Registrá plata que sacaste del negocio para uso personal.</p>
+<section class="panel" aria-labelledby="titulo-movimiento">
+<h2 id="titulo-movimiento">{{ accion_movimiento.titulo }}</h2>
+{% if tipo_movimiento == "salida" or tipo_movimiento == "compra_mercaderia" %}
+<nav class="segmento" aria-label="Tipo de salida">
+<a href="{% url 'web:caja' %}?movimiento=salida"{% if tipo_movimiento == "salida" %} aria-current="page"{% endif %}>Retiro o gasto</a>
+<a href="{% url 'web:caja' %}?movimiento=compra_mercaderia"{% if tipo_movimiento == "compra_mercaderia" %} aria-current="page"{% endif %}>Pago de mercadería</a>
+</nav>
 {% endif %}
+{% if tipo_movimiento == "conteo" %}
+{% include "web/caja/conteo.html" %}
+{% else %}
+<p class="ayuda">{{ accion_movimiento.ayuda }}</p>
 <form method="post" action="{% url 'web:caja' %}" class="fila-campos" novalidate>{% csrf_token %}
 <input type="hidden" name="accion" value="{{ tipo_movimiento }}">
 {{ form_movimiento.envio }}
@@ -41,16 +54,21 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 <p class="aviso error" role="alert">Volvé a abrir el formulario para registrar el movimiento.</p>
 {% endif %}
 {% include "web/parciales/errores_form.html" with form=form_movimiento %}
+{% if tipo_movimiento == "pase" %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.origen %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.destino %}
+{% else %}
+{% if tipo_movimiento == "salida" %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.motivo %}
+{% endif %}
 {% include "web/parciales/campo.html" with campo=form_movimiento.caja %}
+{% endif %}
 {% include "web/parciales/campo.html" with campo=form_movimiento.monto %}
 {% include "web/parciales/campo.html" with campo=form_movimiento.nota %}
-{% if tipo_movimiento == "aporte" %}
-<button class="btn pri" type="submit" data-confirmar="¿Registrar un ingreso de {monto} en {caja}?" data-confirmar-si="Sí, registrar el ingreso">Registrar ingreso</button>
-{% else %}
-<button class="btn pri" type="submit" data-confirmar="¿Registrar un retiro de {monto} de {caja}?" data-confirmar-si="Sí, registrar el retiro">Registrar retiro</button>
-{% endif %}
+<button class="btn pri" type="submit" data-confirmar="{{ accion_movimiento.confirmacion }}" data-confirmar-si="Sí, confirmar">{{ accion_movimiento.boton }}</button>
 <a class="enlace" href="{% url 'web:caja' %}">Cancelar</a>
 </form>
+{% endif %}
 </section>
 {% endif %}
 
@@ -86,7 +104,7 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 <td class="cli" data-label="Detalle"><a class="fila-link" href="{% url 'web:movimiento_caja' m.pk %}">{{ m.descripcion }}</a>{% if m.nota %} <span class="sec">· {{ m.nota }}</span>{% endif %}{% if m.anulado %} <span class="sec">(anulado)</span>{% endif %}</td>
 <td class="der entra" data-label="Entra">{% if m.es_entrada %}{{ m.monto|pesos }}{% endif %}</td>
 <td class="der sale" data-label="Sale">{% if not m.es_entrada %}{{ m.monto|pesos }}{% endif %}</td>
-<td class="der"><a class="enlace" href="{% url 'web:movimiento_caja' m.pk %}" tabindex="-1">{% if m.tipo in manuales and not m.anulado %}Ver, corregir o anular{% else %}Ver{% endif %}<span class="oculto"> {{ m.descripcion }}</span></a></td>
+<td class="der"><a class="enlace" href="{% url 'web:movimiento_caja' m.pk %}" tabindex="-1">{% if m.tipo in manuales and not m.anulado %}Ver, corregir o anular{% elif m.tipo == 'pase' and not m.anulado %}Ver pase{% else %}Ver{% endif %}<span class="oculto"> {{ m.descripcion }}</span></a></td>
 </tr>
 {% endfor %}
 </tbody></table></div>

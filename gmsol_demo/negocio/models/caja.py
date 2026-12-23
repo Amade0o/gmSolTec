@@ -67,12 +67,16 @@ CAJAS_DEL_TIPO = {
     "retiro": CAJAS_PRINCIPALES,            # el dueño no usa la plata de las señas
     "gasto": CAJAS_PRINCIPALES,
     "compra_mercaderia": CAJAS_PRINCIPALES,
+    "pase": CAJAS_PRINCIPALES,
+    "ajuste": CAJAS_PRINCIPALES,
 }
 
 
 class MovimientoCaja(models.Model):
     """Una entrada (+) o salida (−) de plata en una caja."""
     envio = models.UUIDField(null=True, blank=True, editable=False, unique=True)
+    pase_salida = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name="pase_entrada")
     por_devolucion = models.BooleanField(default=False, editable=False)
     orden = models.ForeignKey("OrdenTrabajo", null=True, blank=True, on_delete=models.PROTECT,
                               related_name="movimientos")
@@ -88,6 +92,7 @@ class MovimientoCaja(models.Model):
     # Con signo: positivo entra, negativo sale. Así el saldo es una suma simple.
     monto = models.DecimalField(max_digits=12, decimal_places=2)
     # Texto que arma el sistema ("Saldo inicial de Efectivo"); la nota la escribe el dueño
+    # En un pago de mercadería, la nota guarda el nombre del proveedor.
     descripcion = models.CharField(max_length=200)
     nota = models.CharField(max_length=300, blank=True)
     anulado = models.BooleanField(default=False)
@@ -112,6 +117,8 @@ class MovimientoCaja(models.Model):
         cajas = CAJAS_DEL_TIPO.get(self.tipo)
         if cajas and self.caja not in cajas:
             raise ValidationError({"caja": f"«{self.get_tipo_display()}» no puede ir en «{self.get_caja_display()}»."})
+        if self.tipo == "compra_mercaderia" and not self.anulado and not self.nota.strip():
+            raise ValidationError({"nota": "Escribí a qué proveedor le pagaste."})
         if self.anulado and not self.anulado_fecha:
             raise ValidationError("Un movimiento anulado tiene que tener la fecha de anulación.")
 
@@ -125,6 +132,12 @@ class MovimientoCaja(models.Model):
     @property
     def monto_absoluto(self):
         return abs(self.monto) if self.monto is not None else Decimal("0.00")
+
+    @property
+    def contraparte_pase(self):
+        if self.tipo == "pase":
+            return self.pase_salida if self.pase_salida_id else getattr(self, "pase_entrada", None)
+        return None
 
     def __str__(self):
         estado = " (anulado)" if self.anulado else ""

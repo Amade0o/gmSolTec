@@ -12,30 +12,35 @@
 <div><dt>{% if movimiento.es_entrada %}Entra{% else %}Sale{% endif %}</dt><dd><b>{{ movimiento.monto|pesos }}</b></dd></div>
 <div><dt>Fecha</dt><dd>{{ movimiento.fecha|date:"j \d\e F \d\e Y, H:i" }}</dd></div>
 <div><dt>Tipo</dt><dd>{{ movimiento.get_tipo_display }}</dd></div>
-{% if movimiento.nota %}<div><dt>Nota</dt><dd>{{ movimiento.nota }}</dd></div>{% endif %}
+{% if movimiento.nota %}<div><dt>{% if movimiento.tipo == "compra_mercaderia" %}Proveedor{% else %}Nota{% endif %}</dt><dd>{{ movimiento.nota }}</dd></div>{% endif %}
+{% if contraparte %}<div><dt>Otra caja del pase</dt><dd><a class="enlace" href="{% url 'web:movimiento_caja' contraparte.pk %}">Ver {{ contraparte.get_caja_display }}</a></dd></div>{% endif %}
 </dl>
 {% if movimiento.anulado %}
 <p class="aviso-anulado"><b>Anulado</b> el {{ movimiento.anulado_fecha|date:"j \d\e F, H:i" }}: no suma en la caja.{% if movimiento.anulado_motivo %} Motivo: {{ movimiento.anulado_motivo }}{% endif %}</p>
-{% elif not se_puede_tocar %}
+{% elif movimiento.tipo == "ajuste" %}
+<p class="ayuda">Este movimiento registra la diferencia de un conteo. Para registrar un conteo nuevo, volvé a <a href="{% url 'web:caja' %}?movimiento=conteo">Revisar saldo</a>.</p>
+{% elif not se_puede_editar %}
 <p class="ayuda">Este movimiento viene de una orden, una venta o una devolución: se corrige desde ahí.</p>
 {% if movimiento.orden_id %}<a href="{% url 'web:orden_detalle' movimiento.orden_id %}">Ver orden #{{ movimiento.orden_id }}</a>
 {% elif movimiento.venta_id %}<a href="{% url 'web:venta_detalle' movimiento.venta_id %}">Ver venta #{{ movimiento.venta_id }}</a>{% endif %}
 {% endif %}
 </section>
 
-{% if se_puede_tocar %}
+{% if se_puede_editar %}
 <section class="panel">
-<h2>Editar monto o nota</h2>
+<h2>Editar monto o {% if movimiento.tipo == "compra_mercaderia" %}proveedor{% else %}nota{% endif %}</h2>
 <p class="ayuda">Si anotaste otro importe, escribí el monto total correcto. Podés volver a editarlo y ver cada cambio abajo.</p>
 <form method="post" class="fila-campos" novalidate>{% csrf_token %}
 <input type="hidden" name="accion" value="corregir">
 {% include "web/parciales/errores_form.html" with form=form_corregir %}
 {% include "web/parciales/campo.html" with campo=form_corregir.monto %}
 {% include "web/parciales/campo.html" with campo=form_corregir.nota %}
-<button class="btn pri" type="submit" data-confirmar="¿Guardar los cambios en {{ movimiento.get_caja_display }}? El importe registrado es {{ movimiento.monto|pesos }}. Al guardar quedará en {monto}." data-confirmar-si="Sí, guardar cambios">Guardar cambios</button>
+<button class="btn pri" type="submit" data-confirmar="{% if contraparte %}¿Guardar {monto} como importe del pase en Efectivo y Digital?{% else %}¿Guardar los cambios en {{ movimiento.get_caja_display }}? El importe registrado es {{ movimiento.monto|pesos }}. Al guardar quedará en {monto}.{% endif %}" data-confirmar-si="Sí, guardar cambios">Guardar cambios</button>
 </form>
 </section>
+{% endif %}
 
+{% if se_puede_anular %}
 <section class="panel">
 <details{% if form_anular.is_bound %} open{% endif %}>
 <summary>Anular un movimiento cargado de más</summary>
@@ -43,7 +48,7 @@
 <form method="post" class="fila-campos" novalidate>{% csrf_token %}
 <input type="hidden" name="accion" value="anular">
 {% include "web/parciales/campo.html" with campo=form_anular.motivo %}
-<button class="btn peligro" type="submit" data-confirmar="¿Anular «{{ movimiento.descripcion }}» ({{ movimiento.monto|pesos }}, {{ movimiento.get_caja_display }})? {% if movimiento.es_entrada %}El saldo bajará{% else %}El saldo subirá{% endif %} {{ movimiento.monto|pesos }}. El movimiento quedará anulado." data-confirmar-si="Sí, anular">Anular este movimiento</button>
+<button class="btn peligro" type="submit" data-confirmar="{% if contraparte %}¿Anular el pase de {{ movimiento.monto_absoluto|pesos }}? Se actualizarán Efectivo y Digital.{% else %}¿Anular «{{ movimiento.descripcion }}» ({{ movimiento.monto_absoluto|pesos }}, {{ movimiento.get_caja_display }})? {% if movimiento.es_entrada %}El saldo bajará{% else %}El saldo subirá{% endif %} {{ movimiento.monto_absoluto|pesos }}. El movimiento quedará anulado.{% endif %}" data-confirmar-si="Sí, anular">{% if contraparte %}Anular este pase{% else %}Anular este movimiento{% endif %}</button>
 </form>
 </details>
 </section>

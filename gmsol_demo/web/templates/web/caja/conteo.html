@@ -1,0 +1,48 @@
+{% load formato l10n %}
+{% if revision_conteo %}
+<dl class="datos">
+<div><dt>Caja</dt><dd>{{ revision_conteo.nombre_caja }}</dd></div>
+<div><dt>Saldo esperado</dt><dd>{{ revision_conteo.esperado|pesos }}</dd></div>
+<div><dt>Saldo que anotaste</dt><dd>{{ revision_conteo.contado|pesos }}</dd></div>
+{% if revision_conteo.reserva %}
+<div><dt>Señas reservadas</dt><dd>{{ revision_conteo.reserva|pesos }}</dd></div>
+{% endif %}
+{% if revision_conteo.diferencia %}
+<div><dt>Disponible después del ajuste</dt><dd><b>{{ revision_conteo.disponible|pesos }}</b></dd></div>
+{% endif %}
+</dl>
+{% if revision_conteo.diferencia %}
+<p><b>{% if revision_conteo.diferencia > 0 %}Sobran{% else %}Faltan{% endif %} {{ revision_conteo.importe_diferencia|pesos }}.</b> Si sabés qué movimiento falta, registralo en Caja y volvé a comparar. Si la diferencia sigue, podés guardarla como ajuste.</p>
+<form method="post" action="{% url 'web:caja' %}" class="acts">{% csrf_token %}
+<input type="hidden" name="accion" value="conteo">
+<input type="hidden" name="paso" value="guardar">
+<input type="hidden" name="esperado" value="{{ revision_conteo.esperado|unlocalize }}">
+<input type="hidden" name="reserva" value="{{ revision_conteo.reserva|unlocalize }}">
+{{ form_movimiento.caja.as_hidden }}
+{{ form_movimiento.contado.as_hidden }}
+{{ form_movimiento.nota.as_hidden }}
+{{ form_movimiento.envio }}
+<button class="btn pri" type="submit">Guardar diferencia</button>
+<a class="btn" href="?movimiento=conteo">Volver a comparar</a>
+<a class="enlace" href="{% url 'web:caja' %}">Cancelar</a>
+</form>
+{% else %}
+<p><b>El saldo coincide.</b></p>
+<a class="btn" href="{% url 'web:caja' %}">Volver a Caja</a>
+{% endif %}
+{% else %}
+<p class="ayuda">{{ accion_movimiento.ayuda }}</p>
+<form method="post" action="{% url 'web:caja' %}" class="fila-campos" novalidate>{% csrf_token %}
+<input type="hidden" name="accion" value="conteo">
+{{ form_movimiento.envio }}
+{% if form_movimiento.envio.errors or form_movimiento.esperado.errors or form_movimiento.reserva.errors %}
+<p class="aviso error" role="alert">Volvé a abrir la revisión de saldo para comparar.</p>
+{% endif %}
+{% include "web/parciales/errores_form.html" with form=form_movimiento %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.caja %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.contado %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.nota %}
+<button class="btn pri" type="submit">Comparar saldo</button>
+<a class="enlace" href="{% url 'web:caja' %}">Cancelar</a>
+</form>
+{% endif %}

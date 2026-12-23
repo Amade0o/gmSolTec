@@ -180,3 +180,38 @@ class CobrosCajaTests(Base):
                 s.agregar_pago(orden, self.tarjeta, D("0.01"))
         self.assertFalse(Pago.objects.exists())
         self.assertFalse(MovimientoCaja.objects.exists())
+
+    def test_regresion_editar_recargo_conserva_importe_base_en_caja(self):
+        orden = self.crear_orden()
+        pago = s.agregar_pago(orden, self.tarjeta, D("199.99"), D("10"))
+
+        s.editar_pago(pago, self.tarjeta, D("199.99"), D("20"))
+
+        pago.refresh_from_db()
+        self.assertEqual(pago.total_cobrado, D("239.99"))
+        self.saldos(sena_digital="199.99")
+        self.assertEqual(orden.movimientos.count(), 1)
+
+    def test_falla_al_auditar_egreso_revierte_devolucion_cruzada_y_pases(self):
+        orden = self.crear_orden()
+        self.pagar(orden, "300", self.tarjeta)
+        s.cargar_saldo_inicial("efectivo", D("200"))
+        devolucion = s.registrar_devolucion(orden, D("200"))
+        cambios_antes = Cambio.objects.count()
+        anotar = s.anotar
+
+        def fallar_en_egreso(*args, **kwargs):
+            if kwargs["movimiento_caja"].tipo == "devolucion":
+                raise RuntimeError("Falla al guardar el historial del egreso")
+            return anotar(*args, **kwargs)
+
+        with patch("negocio.servicios.cobros.anotar", side_effect=fallar_en_egreso):
+            with self.assertRaisesRegex(RuntimeError, "historial del egreso"):
+                s.marcar_devuelta(devolucion, self.efectivo)
+
+        devolucion.refresh_from_db()
+        self.assertFalse(devolucion.devuelta)
+        self.assertIsNone(devolucion.metodo_pago_id)
+        self.assertEqual(orden.movimientos.count(), 1)
+        self.assertEqual(Cambio.objects.count(), cambios_antes)
+        self.saldos(efectivo=200, sena_digital=300)

@@ -4,6 +4,7 @@ Como el resto de las vistas, no tienen reglas: leen el formulario, llaman a nego
 y redirigen (así F5 no guarda dos veces). Versión mínima para probar; se pule en el paso 4.7.
 """
 from datetime import timedelta
+from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -16,11 +17,12 @@ from negocio.models import AREA_CHOICES, CAJA_CHOICES, CAJAS_PRINCIPALES, Cambio
 from negocio.servicios import ReglaDeNegocioError
 from negocio.servicios.caja import TIPOS_MANUALES
 
-from .forms_caja import AnularMovimientoForm, CorregirMovimientoForm, SaldoInicialForm
+from .forms_caja import AnularMovimientoForm, AporteRetiroForm, CorregirMovimientoForm, SaldoInicialForm
 from .templatetags.formato import pesos
 
 NOMBRE_CAJA = dict(CAJA_CHOICES)
 CANTIDAD_MOVIMIENTOS = 100
+ACCIONES_CAJA = {"aporte": "Ingresar dinero", "retiro": "Retirar dinero"}
 
 
 def _avisar_error(request, error):
@@ -28,8 +30,29 @@ def _avisar_error(request, error):
         messages.error(request, texto)
 
 
+def _formulario_aporte_retiro(request):
+    es_envio = request.method == "POST"
+    tipo = request.POST.get("accion") if es_envio else request.GET.get("movimiento")
+    if tipo not in ACCIONES_CAJA:
+        return tipo, None, None
+    form = AporteRetiroForm(request.POST if es_envio else None, initial={"envio": uuid4()})
+    if es_envio and form.is_valid():
+        try:
+            movimiento = servicios.registrar_aporte_o_retiro(tipo, **form.cleaned_data)
+        except (ValidationError, ReglaDeNegocioError) as error:
+            _avisar_error(request, error)
+        else:
+            messages.success(request, f"{movimiento.descripcion} de {pesos(movimiento.monto_absoluto)} "
+                                      f"registrado en {movimiento.get_caja_display()}.")
+            return tipo, form, redirect("web:caja")
+    return tipo, form, None
+
+
 @login_required
 def caja(request):
+    tipo, form_movimiento, respuesta = _formulario_aporte_retiro(request)
+    if respuesta is not None:
+        return respuesta
     sin_saldo_inicial = [c for c in CAJAS_PRINCIPALES if not servicios.tiene_saldo_inicial(c)]
 
     if request.method == "POST" and request.POST.get("accion") == "saldo_inicial":
@@ -65,6 +88,9 @@ def caja(request):
         "filtro": filtro,
         "cajas": CAJA_CHOICES,
         "form_saldo_inicial": form if sin_saldo_inicial else None,
+        "form_movimiento": form_movimiento,
+        "tipo_movimiento": tipo,
+        "titulo_movimiento": ACCIONES_CAJA.get(tipo),
         "manuales": TIPOS_MANUALES,
     })
 

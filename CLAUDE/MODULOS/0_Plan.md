@@ -1,7 +1,7 @@
 # GMSol — Plan del proyecto (v3)
 
 > **Uso:** hoja de ruta corta para cargar como contexto. Los detalles de cada etapa están en sus propios `.md`.
-> **Estado** · Etapas 1 a 3, pantallas 7.0–7.8 y pasos 4.0–4.2 implementados. Sigue **4.3, movimientos manuales**. Fiados entra en la beta. GoCuotas queda para después.
+> **Estado** · Etapas 1 a 3, pantallas 7.0–7.8 y pasos 4.0–4.2 implementados. **4.3 en curso** con aportes y retiros disponibles. Siguen gastos, compras de mercadería, pases entre cajas y conteo. Fiados entra en la beta. GoCuotas queda para después.
 > **Vocabulario:** **Venta** = registro interno que cierra una transacción e impacta stock y caja. **Comprobante ARCA** = documento legal (etapa 8).
 > **Leyenda:** ✅ hecho · 🔄 en curso · ⬜ pendiente · ⏭️ después de la versión final
 

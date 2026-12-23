@@ -1,4 +1,4 @@
-"""Servicios de la caja: saldos, saldo inicial, corregir y anular.
+"""Servicios de la caja: saldos, movimientos manuales, corrección y anulación.
 
 Reglas (ver CLAUDE/DISEÑO/etapa-4-caja.md):
 1. El saldo de una caja es la suma de sus movimientos no anulados. Nada más.
@@ -26,7 +26,8 @@ NOMBRE_CAJA = dict(CAJA_CHOICES)
 
 # Lo que el dueño carga a mano desde la caja: se corrige o se anula desde la caja.
 # Lo que nace de un pago, una devolución o una venta se corrige desde ahí (paso 4.2).
-TIPOS_MANUALES = ("saldo_inicial", "retiro", "gasto", "compra_mercaderia")
+TIPOS_MANUALES = ("saldo_inicial", "aporte", "retiro", "gasto", "compra_mercaderia")
+DESCRIPCIONES_APORTE_RETIRO = {"aporte": "Aporte de dinero", "retiro": "Retiro del dueño"}
 
 
 def _exigir_caja(caja):
@@ -66,15 +67,38 @@ def _exigir_que_no_quede_negativa(caja, variacion, que_pasaria):
 
 @transaction.atomic
 def registrar_movimiento(caja, tipo, monto, descripcion, nota="", *, orden=None, pago=None, devolucion=None, venta=None,
-                         por_devolucion=False):
+                         por_devolucion=False, envio=None):
     """Crea un movimiento (el único lugar que lo hace). El monto va con signo: + entra, − sale."""
     _exigir_caja(caja)
     movimiento = MovimientoCaja(caja=caja, tipo=tipo, monto=monto, descripcion=descripcion,
                                 nota=(nota or "").strip(), fecha=timezone.now(), orden=orden,
-                                pago=pago, devolucion=devolucion, venta=venta, por_devolucion=por_devolucion)
+                                pago=pago, devolucion=devolucion, venta=venta, por_devolucion=por_devolucion,
+                                envio=envio)
     movimiento.full_clean()     # monto distinto de 0, signo y caja que corresponden al tipo
     _exigir_que_no_quede_negativa(caja, movimiento.monto, f"si salen {pesos(-movimiento.monto)}, la caja")
     movimiento.save()
+    return movimiento
+
+
+@transaction.atomic
+def registrar_aporte_o_retiro(tipo, caja, monto, nota="", *, envio=None):
+    """Registra dinero que el dueño agregó o retiró de una caja disponible."""
+    if tipo not in DESCRIPCIONES_APORTE_RETIRO:
+        raise ReglaDeNegocioError("Elegí ingresar o retirar dinero.")
+    if caja not in CAJAS_PRINCIPALES:
+        raise ReglaDeNegocioError("Elegí Efectivo o Digital. Las señas están reservadas.")
+    if monto is None or monto <= 0:
+        raise ReglaDeNegocioError("Escribí un monto mayor a $ 0.")
+    if envio and MovimientoCaja.objects.filter(envio=envio).exists():
+        raise ReglaDeNegocioError("Este movimiento ya se registró. Revisá los movimientos de Caja.")
+
+    descripcion = DESCRIPCIONES_APORTE_RETIRO[tipo]
+    valor = SIGNO_DEL_TIPO[tipo] * monto
+    movimiento = registrar_movimiento(caja, tipo, valor, descripcion, nota, envio=envio)
+    verbo = "Ingresaste" if tipo == "aporte" else "Retiraste"
+    direccion = "en" if tipo == "aporte" else "de"
+    anotar("dinero", "alta", f"{verbo} {pesos(monto)} {direccion} {NOMBRE_CAJA[caja]}.",
+           despues=pesos(valor), movimiento_caja=movimiento)
     return movimiento
 
 

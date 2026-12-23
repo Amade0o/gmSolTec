@@ -37,6 +37,7 @@ TIPO_MOVIMIENTO_CHOICES = [
     ("pase_sena", "La seña pasa a la caja"),
     ("cobro", "Cobro"),
     ("devolucion", "Devolución al cliente"),
+    ("aporte", "Aporte de dinero"),
     ("retiro", "Retiro del dueño"),
     ("gasto", "Gasto del negocio"),
     ("compra_mercaderia", "Compra de mercadería"),
@@ -50,6 +51,7 @@ SIGNO_DEL_TIPO = {
     "saldo_inicial": 1,
     "sena": 1,
     "cobro": 1,
+    "aporte": 1,
     "devolucion": -1,
     "retiro": -1,
     "gasto": -1,
@@ -61,6 +63,7 @@ CAJAS_DEL_TIPO = {
     "saldo_inicial": CAJAS_PRINCIPALES,     # las señas se forman solas con las órdenes abiertas
     "sena": CAJAS_SENAS,
     "cobro": CAJAS_PRINCIPALES,
+    "aporte": CAJAS_PRINCIPALES,
     "retiro": CAJAS_PRINCIPALES,            # el dueño no usa la plata de las señas
     "gasto": CAJAS_PRINCIPALES,
     "compra_mercaderia": CAJAS_PRINCIPALES,
@@ -69,6 +72,7 @@ CAJAS_DEL_TIPO = {
 
 class MovimientoCaja(models.Model):
     """Una entrada (+) o salida (−) de plata en una caja."""
+    envio = models.UUIDField(null=True, blank=True, editable=False, unique=True)
     por_devolucion = models.BooleanField(default=False, editable=False)
     orden = models.ForeignKey("OrdenTrabajo", null=True, blank=True, on_delete=models.PROTECT,
                               related_name="movimientos")

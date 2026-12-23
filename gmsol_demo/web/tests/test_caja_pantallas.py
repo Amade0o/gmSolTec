@@ -9,6 +9,7 @@ Correr solo este archivo:
 from datetime import datetime
 from decimal import Decimal
 from unittest import mock
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
@@ -25,6 +26,77 @@ class BaseCaja(TestCase):
     def setUp(self):
         self.usuario = get_user_model().objects.create_user("papa", password="clave-segura-123")
         self.client.force_login(self.usuario)
+
+
+class AportesRetirosTests(BaseCaja):
+    def enviar(self, tipo, caja, monto, *, envio=None):
+        return self.client.post(reverse("web:caja"), {
+            "accion": tipo, "caja": caja, "monto": monto,
+            "nota": "Prueba de caja", "envio": str(envio or uuid4()),
+        })
+
+    def test_desde_caja_se_puede_ingresar_y_retirar_por_los_dos_medios(self):
+        url = reverse("web:caja")
+        for tipo, titulo, monto in (("aporte", "Ingresar dinero", "100.01"),
+                                    ("retiro", "Retirar dinero", "30.02")):
+            for caja in ("efectivo", "digital"):
+                with self.subTest(tipo=tipo, caja=caja):
+                    formulario = self.client.get(url, {"movimiento": tipo})
+                    self.assertContains(formulario, titulo)
+                    envio = formulario.context["form_movimiento"]["envio"].value()
+                    self.assertRedirects(self.enviar(tipo, caja, monto, envio=envio), url)
+                    movimiento = MovimientoCaja.objects.get(envio=envio)
+                    self.assertEqual(movimiento.caja, caja)
+                    self.assertEqual(movimiento.monto, D(monto) if tipo == "aporte" else -D(monto))
+                    self.assertEqual(movimiento.nota, "Prueba de caja")
+                    self.assertEqual(movimiento.cambios.get().accion, "alta")
+        respuesta = self.client.get(url)
+        self.assertEqual(respuesta.context["efectivo"], D("69.99"))
+        self.assertEqual(respuesta.context["digital"], D("69.99"))
+        self.assertEqual(respuesta.context["senas_total"], D("0"))
+
+    def test_retirar_mas_de_lo_disponible_no_usa_las_senas(self):
+        servicios.cargar_saldo_inicial("efectivo", D("10"))
+        servicios.registrar_movimiento("senas_efectivo", "sena", D("50"), "Seña")
+
+        respuesta = self.enviar("retiro", "efectivo", "10.01")
+
+        self.assertContains(respuesta, "quedaría en negativo")
+        self.assertEqual(servicios.saldo_de("efectivo"), D("10"))
+        self.assertEqual(servicios.saldo_de("senas_efectivo"), D("50"))
+        self.assertFalse(MovimientoCaja.objects.filter(tipo="retiro").exists())
+        self.assertEqual(Cambio.objects.count(), 1)
+
+    def test_rechaza_importe_invalido_o_una_caja_de_senas(self):
+        for caja, monto in (("efectivo", "0"), ("digital", "-1"), ("digital", "1.001"),
+                            ("senas_efectivo", "10"), ("senas_digital", "10")):
+            with self.subTest(caja=caja, monto=monto):
+                respuesta = self.enviar("aporte", caja, monto)
+                self.assertFalse(respuesta.context["form_movimiento"].is_valid())
+        self.assertFalse(MovimientoCaja.objects.exists())
+
+    def test_reenvio_tras_anular_no_repite_el_movimiento(self):
+        envio = uuid4()
+        self.enviar("aporte", "digital", "100", envio=envio)
+        aporte = MovimientoCaja.objects.get(envio=envio)
+        url = reverse("web:movimiento_caja", args=[aporte.pk])
+        self.assertRedirects(self.client.post(url, {"accion": "corregir", "monto": "110"}), url)
+        self.assertEqual(servicios.saldo_de("digital"), D("110"))
+        self.assertRedirects(self.client.post(url, {"accion": "anular"}), reverse("web:caja"))
+
+        respuesta = self.enviar("aporte", "digital", "100", envio=envio)
+
+        self.assertContains(respuesta, "Este movimiento ya se registró")
+        self.assertEqual(MovimientoCaja.objects.count(), 1)
+        self.assertEqual(servicios.saldo_de("digital"), D("0"))
+        self.assertEqual(set(aporte.cambios.values_list("accion", flat=True)), {"alta", "correccion", "anulacion"})
+
+    def test_falla_del_historial_revierte_aporte(self):
+        with mock.patch("negocio.servicios.caja.anotar", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                servicios.registrar_aporte_o_retiro("aporte", "digital", D("100"))
+        self.assertFalse(MovimientoCaja.objects.exists())
+        self.assertFalse(Cambio.objects.exists())
 
 
 class PideLoginTests(TestCase):

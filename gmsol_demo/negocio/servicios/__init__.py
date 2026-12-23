@@ -14,7 +14,7 @@ Todo se importa acá, así el resto del código sigue usando `from negocio impor
 o `from negocio.servicios import cerrar_orden`.
 """
 from .caja import (
-    anular_movimiento, cargar_saldo_inicial, corregir_movimiento, registrar_movimiento, saldo_de,
+    anular_movimiento, cargar_saldo_inicial, corregir_movimiento, registrar_aporte_o_retiro, registrar_movimiento, saldo_de,
     saldos, tiene_saldo_inicial,
 )
 from .cobros import reservar_reparacion, reservar_todo
@@ -43,7 +43,7 @@ __all__ = [
     "registrar_devolucion", "vender_directo",
     "agregar_telefono", "crear_cliente", "eliminar_cliente", "marcar_telefono_principal",
     "quitar_telefono",
-    "anular_movimiento", "cargar_saldo_inicial", "corregir_movimiento", "registrar_movimiento",
+    "anular_movimiento", "cargar_saldo_inicial", "corregir_movimiento", "registrar_aporte_o_retiro", "registrar_movimiento",
     "saldo_de", "saldos", "tiene_saldo_inicial",
     "anotar", "editar_pago", "reservar_reparacion", "reservar_todo",
 ]

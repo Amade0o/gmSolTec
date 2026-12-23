@@ -18,6 +18,37 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 </div>
 <p class="ayuda">Cada saldo es la suma de sus movimientos (abajo). Lo anulado se ve tachado y no suma.</p>
 
+<section class="panel" id="movimiento-manual" aria-label="Ingresos y retiros">
+{% if form_movimiento %}
+<h2>{{ titulo_movimiento }}</h2>
+{% if tipo_movimiento == "aporte" %}
+<p class="ayuda">Registrá plata que agregaste al negocio de tu bolsillo.</p>
+{% else %}
+<p class="ayuda">Registrá plata que sacaste del negocio para uso personal.</p>
+{% endif %}
+<form method="post" action="{% url 'web:caja' %}#movimiento-manual" class="fila-campos" novalidate>{% csrf_token %}
+<input type="hidden" name="accion" value="{{ tipo_movimiento }}">
+{{ form_movimiento.envio }}
+{% if form_movimiento.envio.errors %}
+<p class="aviso error" role="alert">Volvé a abrir el formulario para registrar el movimiento.</p>
+{% endif %}
+{% include "web/parciales/errores_form.html" with form=form_movimiento %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.caja %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.monto %}
+{% include "web/parciales/campo.html" with campo=form_movimiento.nota %}
+{% if tipo_movimiento == "aporte" %}
+<button class="btn pri" type="submit" data-confirmar="¿Registrar un ingreso de {monto} en {caja}?" data-confirmar-si="Sí, registrar el ingreso">Registrar ingreso</button>
+{% else %}
+<button class="btn pri" type="submit" data-confirmar="¿Registrar un retiro de {monto} de {caja}?" data-confirmar-si="Sí, registrar el retiro">Registrar retiro</button>
+{% endif %}
+<a class="enlace" href="{% url 'web:caja' %}">Cancelar</a>
+</form>
+{% else %}
+<a class="btn" href="?movimiento=aporte#movimiento-manual">Ingresar dinero</a>
+<a class="btn" href="?movimiento=retiro#movimiento-manual">Retirar dinero</a>
+{% endif %}
+</section>
+
 {% if form_saldo_inicial %}
 <section class="panel">
 <h2>Cargar el saldo inicial</h2>
@@ -55,7 +86,7 @@ El saldo es la suma de los movimientos no anulados (negocio/servicios/caja.py). 
 {% endfor %}
 </tbody></table></div>
 {% else %}
-<p class="vacio">{% if filtro %}Esta caja todavía no tiene movimientos.{% else %}Todavía no hay movimientos. Empezá cargando el saldo inicial.{% endif %}</p>
+<p class="vacio">{% if filtro %}Esta caja todavía no tiene movimientos.{% else %}Todavía no hay movimientos.{% endif %}</p>
 {% endif %}
 </section>
 {% endblock %}

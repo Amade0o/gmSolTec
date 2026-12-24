@@ -61,6 +61,16 @@ class ListaTests(Base):
         r = self.client.get(reverse("web:ordenes") + f"?q=%23{o.id}")
         self.assertRedirects(r, reverse("web:orden_detalle", args=[o.id]))
 
+    def test_fila_de_orden_con_enlace_propio_y_acceso_separado_a_la_venta(self):
+        orden = self.orden(estado="arreglado", pagado="1000")
+        venta = cerrar_orden(orden)
+        respuesta = self.client.get(reverse("web:ordenes") + "?estado=cerrada")
+        destino = reverse("web:orden_detalle", args=[orden.pk])
+        self.assertContains(respuesta, '<tr class="fila-orden">')
+        self.assertContains(respuesta, f'class="fila-link abrir-orden" href="{destino}"', count=1)
+        destino_venta = reverse("web:venta_detalle", args=[venta.pk])
+        self.assertContains(respuesta, f'class="sec venta-de-orden" href="{destino_venta}"')
+
     def test_buscar_por_cliente(self):
         o = self.orden()
         otro = OrdenTrabajo.objects.create(cliente=Cliente.objects.create(nombre="Ana Torres"))

@@ -298,90 +298,135 @@
   function prepararBuscadorProducto(lista) {
     if (lista.dataset.buscadorProducto) return;
     lista.dataset.buscadorProducto = "1";
-    var opciones = Array.from(lista.options);
-    var opcionesBuscables;
-    var filtrada = false;
-    var coincidencias = [];
+    var opciones = Array.from(lista.options).filter(function (opcion) { return opcion.value; });
+    var indice;
+    var resultados = [];
+    var activa = -1;
+    var limite = 40;
     var grupo = document.createElement("div");
     grupo.className = "busqueda-producto";
     var buscar = document.createElement("input");
     buscar.type = "search";
+    buscar.id = lista.id + "-buscar";
     buscar.placeholder = "Buscar producto";
     buscar.autocomplete = "off";
-    buscar.setAttribute("aria-label", "Buscar producto");
-    buscar.setAttribute("aria-controls", lista.id);
+    buscar.setAttribute("role", "combobox");
+    buscar.setAttribute("aria-autocomplete", "list");
+    buscar.setAttribute("aria-expanded", "false");
+    var sugerencias = document.createElement("ul");
+    sugerencias.className = "sugerencias-producto";
+    sugerencias.id = lista.id + "-resultados";
+    sugerencias.setAttribute("role", "listbox");
+    sugerencias.setAttribute("aria-label", "Productos");
+    sugerencias.hidden = true;
+    buscar.setAttribute("aria-controls", sugerencias.id);
+    Array.from(lista.labels).forEach(function (etiqueta) { etiqueta.htmlFor = buscar.id; });
+    if (!buscar.labels.length) buscar.setAttribute("aria-label", "Producto");
+    ["aria-invalid", "aria-describedby", "aria-required"].forEach(function (atributo) {
+      if (lista.hasAttribute(atributo)) buscar.setAttribute(atributo, lista.getAttribute(atributo));
+    });
     var aviso = document.createElement("small");
     aviso.className = "ayuda";
     aviso.setAttribute("role", "status");
     lista.before(grupo);
-    grupo.append(buscar, lista, aviso);
+    grupo.append(buscar, lista, sugerencias, aviso);
+    lista.hidden = true;
 
-    function restaurar() {
-      var elegido = lista.value;
-      buscar.value = "";
-      coincidencias = [];
+    function cerrar() {
+      var elegido = lista.selectedOptions[0];
+      buscar.value = lista.value && elegido ? elegido.textContent : "";
+      buscar.setAttribute("aria-expanded", "false");
+      buscar.removeAttribute("aria-activedescendant");
+      sugerencias.hidden = true;
       aviso.textContent = "";
-      if (!filtrada) return;
-      filtrada = false;
-      lista.size = 1;
-      lista.replaceChildren(...opciones);
-      lista.value = elegido;
+      activa = -1;
     }
 
-    buscar.addEventListener("input", function (e) {
-      e.stopPropagation();
-      var palabras = palabrasProducto(buscar.value);
-      if (!palabras.length) {
-        restaurar();
-        return;
-      }
-      var elegido = lista.value;
-      if (!opcionesBuscables) {
-        opcionesBuscables = opciones.filter(function (opcion) { return opcion.value; }).map(function (opcion) {
+    function mostrar(texto) {
+      if (!indice) {
+        indice = opciones.map(function (opcion) {
           return { opcion: opcion, texto: palabrasProducto(opcion.dataset.busqueda || opcion.textContent).join(" ") };
         });
       }
-      var coincidenciasNuevas = opcionesBuscables.filter(function (resultado) {
-        return palabras.every(function (palabra) { return resultado.texto.includes(palabra); });
+      var palabras = palabrasProducto(texto);
+      var coincidencias = indice.filter(function (producto) {
+        return palabras.every(function (palabra) { return producto.texto.includes(palabra); });
       });
-      var limite = 40;
-      coincidencias = coincidenciasNuevas.slice(0, limite).map(function (resultado) { return resultado.opcion; });
-      var visibles = [opciones[0]].concat(coincidencias);
-      var seleccion = lista.selectedOptions[0];
-      if (seleccion && elegido && !coincidencias.includes(seleccion)) visibles.splice(1, 0, seleccion);
-      filtrada = true;
-      lista.replaceChildren(...visibles);
-      lista.value = elegido;
-      lista.size = Math.min(5, visibles.length);
-      aviso.textContent = !coincidencias.length ? "No hay productos que coincidan."
-        : coincidenciasNuevas.length > limite ? "Se muestran 40 resultados. Escribí más para afinar la búsqueda." : "";
-    });
+      resultados = coincidencias.slice(0, limite).map(function (producto) { return producto.opcion; });
+      if (lista.value && !palabras.length) resultados.unshift(null);
+      activa = -1;
+      buscar.removeAttribute("aria-activedescendant");
+      sugerencias.replaceChildren();
+      resultados.forEach(function (opcion, numero) {
+        var item = document.createElement("li");
+        item.id = sugerencias.id + "-" + numero;
+        item.dataset.opcion = numero;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+        item.textContent = opcion ? opcion.textContent : "Quitar selección";
+        sugerencias.append(item);
+      });
+      sugerencias.hidden = !resultados.length;
+      buscar.setAttribute("aria-expanded", String(!sugerencias.hidden));
+      aviso.textContent = !resultados.length ? "No hay productos que coincidan."
+        : coincidencias.length > limite ? "Se muestran 40 resultados. Escribí más para afinar la búsqueda." : "";
+    }
 
+    function elegir(numero) {
+      var opcion = resultados[numero];
+      lista.value = opcion ? opcion.value : "";
+      cerrar();
+      lista.dispatchEvent(new Event("change", { bubbles: true }));
+      lista.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    cerrar();
+    buscar.addEventListener("focus", function () {
+      buscar.select();
+      mostrar("");
+    });
+    buscar.addEventListener("click", function () {
+      if (buscar.getAttribute("aria-expanded") === "false" && !aviso.textContent) {
+        buscar.select();
+        mostrar("");
+      }
+    });
+    buscar.addEventListener("input", function (e) {
+      e.stopPropagation();
+      mostrar(buscar.value);
+    });
     buscar.addEventListener("keydown", function (e) {
       if (e.isComposing) return;
-      if (e.key === "Escape") restaurar();
-      if (e.key === "ArrowDown" && coincidencias.length && buscar.value) {
-        e.preventDefault();
-        lista.focus();
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (!buscar.value || !coincidencias.length) return;
-        if (coincidencias.length > 1) {
-          lista.focus();
-          return;
+      if (e.key === "Escape") {
+        if (!sugerencias.hidden || aviso.textContent) {
+          e.preventDefault();
+          e.stopPropagation();
+          cerrar();
         }
-        lista.value = coincidencias[0].value;
-        lista.dispatchEvent(new Event("change", { bubbles: true }));
-        lista.dispatchEvent(new Event("input", { bubbles: true }));
-        lista.focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (sugerencias.hidden) mostrar("");
+        if (!resultados.length) return;
+        if (activa >= 0) sugerencias.children[activa].setAttribute("aria-selected", "false");
+        activa = e.key === "ArrowDown" ? (activa + 1) % resultados.length
+          : activa <= 0 ? resultados.length - 1 : activa - 1;
+        var item = sugerencias.children[activa];
+        item.setAttribute("aria-selected", "true");
+        buscar.setAttribute("aria-activedescendant", item.id);
+        item.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (!sugerencias.hidden && activa >= 0) elegir(activa);
+        else if (!sugerencias.hidden && resultados.length === 1) elegir(0);
       }
     });
-
-    lista.addEventListener("change", restaurar);
-    grupo.addEventListener("focusout", function (e) {
-      if (!grupo.contains(e.relatedTarget)) restaurar();
+    sugerencias.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    sugerencias.addEventListener("click", function (e) {
+      var item = e.target.closest("[data-opcion]");
+      if (item) elegir(Number(item.dataset.opcion));
     });
+    buscar.addEventListener("blur", cerrar);
+    lista.addEventListener("change", cerrar);
   }
 
   function mejorar(raiz) {

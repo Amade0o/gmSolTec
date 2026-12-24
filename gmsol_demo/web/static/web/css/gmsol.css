@@ -227,6 +227,10 @@
   td:is(.afavor,.perdida){color:var(--bad-tinta);font-weight:600}
   td a.fila-link{color:var(--ink);text-decoration:none}
   td a.fila-link:hover{text-decoration:underline}
+  .fila-orden{position:relative;z-index:0}
+  .abrir-orden::after{content:"";position:absolute;inset:0;border-radius:inherit}
+  .fila-orden:focus-within{outline:2px solid var(--focus);outline-offset:-2px}
+  .fila-orden .venta-de-orden{position:relative;z-index:1}
   tr.tachado td{color:var(--muted);text-decoration:line-through}
   tr.tachado td:last-child{text-decoration:none}
 
@@ -408,7 +412,10 @@
 
 @layer pantallas{
   .busqueda-producto{display:grid;gap:4px;min-width:0}
-  .busqueda-producto select[size]:not([size="1"]){height:auto}
+  .sugerencias-producto{list-style:none;margin:0;padding:4px;max-height:12rem;overflow:auto;
+    background:var(--surface);border:1px solid var(--control-borde);border-radius:9px;text-align:start;white-space:normal}
+  .sugerencias-producto li{padding:8px 10px;cursor:pointer;border-radius:5px}
+  .sugerencias-producto li:hover,.sugerencias-producto li[aria-selected="true"]{background:var(--hover)}
   .busqueda-producto .ayuda:empty{display:none}
   /* ---------- Login ---------- */
   .login{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px}

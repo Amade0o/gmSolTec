@@ -18,9 +18,9 @@
 <thead><tr><th scope="col">N°</th><th scope="col">Cliente</th><th scope="col">Equipo</th><th scope="col">Estado</th><th scope="col" class="der">Saldo</th></tr></thead>
 <tbody>
 {% for o in ordenes %}
-<tr>
-<td class="num" data-label="N°"><a href="{% url 'web:orden_detalle' o.id %}" tabindex="-1"><b>#{{ o.id }}</b></a></td>
-<td class="cli" data-label="Cliente"><a class="fila-link" href="{% url 'web:orden_detalle' o.id %}">{{ o.cliente }}</a></td>
+<tr class="fila-orden">
+<td class="num" data-label="N°"><b>#{{ o.id }}</b></td>
+<td class="cli" data-label="Cliente"><a class="fila-link abrir-orden" href="{% url 'web:orden_detalle' o.id %}"><span class="oculto">Abrir orden #{{ o.id }} de </span>{{ o.cliente }}</a></td>
 <td data-label="Equipo">{{ o|equipos_texto }}</td>
 <td data-label="Estado">{% include "web/parciales/pista.html" %}</td>
 <td class="der{% if o.monto_adeudado < 0 %} afavor{% endif %}" data-label="Saldo">{{ o|saldo }}</td>

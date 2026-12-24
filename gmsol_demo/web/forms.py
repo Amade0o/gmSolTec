@@ -134,7 +134,7 @@ class EquipoForm(forms.ModelForm):
             "accesorios_dejados": forms.Textarea(attrs={"rows": 2, "placeholder": "Funda, chip, cargador…"}),
         }
         labels = {
-            "problema": "Problema / qué hay que hacer",
+            "problema": "Notas al recibir el equipo",
             "tipo_bloqueo": "Bloqueo",
             "clave_bloqueo": "Clave",
             "accesorios_dejados": "Accesorios que deja",

@@ -72,6 +72,8 @@
 | GoCuotas | Confirmar cómo se cuentan los 45 días mencionados, desde qué fecha, si hay comisiones y cómo distinguir el dinero pendiente, disponible para retirar y ya acreditado. Definir cómo mostrar importe y fecha en «A cobrar». | Análisis pendiente. Implementación después de la versión final |
 | Archivo de pendientes antiguos | Poder apartar de la lista activa los equipos que hace mucho no vienen a retirar y encontrarlos de nuevo sin perder su historial. Definir con el dueño desde qué fecha se mide, el plazo y si se archivan a mano. | Prioridad por definir |
 | Adquisición de productos en grupo | Analizar una pantalla para cargar varios productos y sus cantidades de una vez. Evaluar si conviene abrirla desde la ficha de Proveedores y cómo vincular la entrada con la compra y el pago ya registrado. | Analizar en etapa 5. Sin implementar por ahora |
+| Modelos según el tipo de equipo | Al elegir PC, ocultar el selector de modelo, limpiar cualquier selección anterior y validar al guardar que la PC quede sin modelo. Para los tipos que usan modelo, ofrecer y aceptar solo los del tipo elegido. | Pendiente |
+| Confirmación al agregar un cliente nuevo | Evaluar un botón «Agregar cliente», como en Categorías, para confirmar el alta y dejar al cliente seleccionado en la orden. Revisar cómo evitar duplicados y qué pasa si se confirma el alta y después se abandona la orden. | Análisis pendiente |
 
 ---
 
